@@ -132,6 +132,8 @@ describe('performance (design §7)', () => {
     }
     const complete = (performance.now() - t2) / runs / fields.length;
     process.stdout.write(`writing-help perf: completion ${complete.toFixed(3)} ms\n`);
+    // Coverage instrumentation slows every line several times over: there the times are only reported.
+    if ((globalThis as {__coverage__?: unknown}).__coverage__ !== undefined) return;
     expect(build).toBeLessThan(50);
     expect(check).toBeLessThan(1);
     expect(complete).toBeLessThan(1);
