@@ -36,6 +36,8 @@ or your project/area files are stored.
   and a meeting before, during and after (Meetings).
 
 ### Changed
+- PRIVACY.md now also says which files Kept reads outside your folders: a file you link from the
+  Device tab, a background from MyStyle, and the note or document you opened Kept from.
 - Quick Add is one form for writing: the text, title or words in one field over two lines (still
   one line in the file), below it a calendar and **w/f** for a todo, date, time and **F** for a meeting,
   valid till for an agreement, and in the last row the clip, the grey line, **✕** and **+ Add**
@@ -127,7 +129,7 @@ or your project/area files are stored.
   under their tabs. A row with the page and its arrows (`‹ 1 / 2 ›`) shows under a list only when it
   has more than one page.
 - For contributors: `SECURITY.md` says how to report a vulnerability privately and what Kept
-  touches; `docs/dev/claims.md` lists every promise Kept makes and how each is checked.
+  touches; `docs/dev/promises.md` says what Kept GTD promises and how well each promise is kept.
 
 ### Fixed
 - Tag completion shows whenever the cursor rests right after an unfinished tag: while you type it

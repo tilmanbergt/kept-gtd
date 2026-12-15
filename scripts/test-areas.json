@@ -313,7 +313,7 @@
         "scripts/**",
         "AGENTS.md",
         "SECURITY.md",
-        "docs/dev/claims*.md"
+        "docs/dev/promises*.md"
       ]
     }
   ]
