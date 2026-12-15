@@ -13,12 +13,15 @@ module.exports = {
       displayName: 'unit',
       preset: 'react-native',
       testPathIgnorePatterns: ['/node_modules/', '<rootDir>/__tests__/scenarios/'],
+      setupFiles: ['<rootDir>/test-helpers/jestSetup.ts'],
+      setupFilesAfterEnv: ['<rootDir>/test-helpers/jestAfterEnv.ts'],
     },
     {
       displayName: 'scenarios',
       preset: 'react-native',
       testMatch: ['<rootDir>/__tests__/scenarios/**/*.test.ts?(x)'],
-      setupFiles: ['<rootDir>/test-helpers/fakeDevice/setup.ts'],
+      setupFiles: ['<rootDir>/test-helpers/jestSetup.ts', '<rootDir>/test-helpers/fakeDevice/setup.ts'],
+      setupFilesAfterEnv: ['<rootDir>/test-helpers/jestAfterEnv.ts'],
     },
   ],
 };
