@@ -65,3 +65,13 @@ jest.mock('react-native-svg', () => {
   const stub = (props: object) => ReactLib.createElement('Svg', props);
   return {__esModule: true, default: stub, Svg: stub, Path: stub, Circle: stub, Rect: stub, Line: stub, Polyline: stub, G: stub, Text: stub};
 });
+
+// React reports an error no boundary caught by dispatching an ErrorEvent on `window`; the test
+// environment has ErrorEvent but no dispatchEvent, so the report itself failed with "window.dispatchEvent
+// is not a function" and hid the error. Rethrowing the event's error makes the scenario fail with it.
+const testWindow = (global as unknown as {window?: {ErrorEvent?: unknown; dispatchEvent?: unknown}}).window;
+if (testWindow && typeof testWindow.ErrorEvent === 'function' && typeof testWindow.dispatchEvent !== 'function') {
+  testWindow.dispatchEvent = (event: {error?: unknown}) => {
+    throw event.error;
+  };
+}
