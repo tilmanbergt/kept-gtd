@@ -21,13 +21,17 @@ jest.mock('../../src/ui/useLoopKinds', () => ({useLoopKinds: () => ({kinds: ['wo
 const mockLoops: Array<{tag: string}> = [];
 jest.mock('../../src/storage/dataCache', () => ({
   findCachedItem: (path: string) => (path === '/a' ? {path, loops: mockLoops} : undefined),
+  // The writing help's known-tag index reads these.
+  getCachedData: () => null,
+  getCachedInbox: () => null,
+  getCacheVersion: () => 0,
+  getInboxVersion: () => 0,
 }));
 
 import React from 'react';
 import {Pressable, Text, TextInput} from 'react-native';
 import TestRenderer, {act} from 'react-test-renderer';
 import QuickAddWidget from '../../src/ui/QuickAddWidget';
-import FlowStateChips from '../../src/ui/FlowStateChips';
 import {Destination} from '../../src/domain/destination';
 import {StatusProvider} from '../../src/ui/status/StatusProvider';
 import {newLoopLine} from '../../src/domain/loopsSection';
@@ -79,7 +83,7 @@ describe('Quick Add and loops', () => {
     const r = render(AREA);
     type(r, '#workshop/idea');
     expect(buttonLabels(r)).toContain('+ Add loop');
-    act(() => r.root.findByType(FlowStateChips).props.onChange('someday'));
+    type(r, '#workshop/idea #someday');
     expect(buttonLabels(r)).not.toContain('+ Add loop');
     const inbox = render({type: 'inbox'});
     type(inbox, '#workshop/teamoffsite');
