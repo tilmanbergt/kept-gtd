@@ -426,3 +426,20 @@ Decided with Tilman after trying the merged build:
     Month and the Inbox take the places the active context shows; an abbreviation in the text
     switches the place. Unused loops are not in the global index, so they never show outside their
     place.
+
+### 10.5 On top of the Quick Add redesign
+
+The two rounds of §10.4 were built on the first Writing help release; the Quick Add redesign
+(`technical-design-quickadd-redesign.md`) had meanwhile reworked the strip on `main`. Merged on top
+of it, the redesign's structure stays and §10.4 is carried into it as follows:
+
+- **Kept from §10.4:** scope-aware completion with the place's loops and counterparts
+  (`scopeOf` option of `useWritingHelp`, `draftScope` in `ui/writing/notePlace.ts`), the spelling
+  rules of `tagCase.ts` (completion labels are `#Sparring`, `/Jordan`; a tap writes the whole tag),
+  no completion for a known tag except `type/`, the cursor fix after a spacing change (the hook keeps
+  both positions as its own), look-alike digits on any change and a choice on every change in date
+  and time fields.
+- **Taken from the redesign instead:** completion at rest after typing (its own implementation), the
+  usual slot behind the strip's *Suggest* view (the date's usual day also fills the usual time while
+  the time field is empty - "usual date and time apart" of §10.4 is dropped), the clipboard square in
+  place of **Edit ›**, an abbreviation offered as `#GR` without its project's name.

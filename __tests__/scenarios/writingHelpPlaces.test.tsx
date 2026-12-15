@@ -32,20 +32,20 @@ async function openArea(name: string): Promise<void> {
   await openApp({settings: settings()});
   await tapTab('Areas');
   await tap(new RegExp(`^${name}`));
-  await focus('New task');
+  await focus('New todo');
 }
 
 scenario('A new loop no todo carries yet is offered in its area', {feature: 'Writing help', design: 'technical-design-writing-help.md', help: 'quick-add.md#completing-a-tag'}, () => {
   given('area "Team" has the loop #workshop/offsite, and no todo or meeting uses it', places);
   when('I write "#work" in Team\'s Quick Add', async () => {
     await openArea('Team');
-    await type('New task', 'plan #work');
+    await type('New todo', 'plan #work');
   });
   then('the strip offers #workshop/offsite', () => {
     expectShows('#workshop/offsite');
   });
   when('I write "#workshop/" instead', async () => {
-    await type('New task', 'plan #workshop/');
+    await type('New todo', 'plan #workshop/');
   });
   then('it offers /offsite', () => {
     expectShows('/offsite');
@@ -56,7 +56,7 @@ scenario('An active counterpart nobody has tagged yet is offered after type/', {
   given('area "Team" lists the counterpart sven under Threads, and nothing is tagged #101/sven', places);
   when('I write "#101/" in Team\'s Quick Add', async () => {
     await openArea('Team');
-    await type('New task', 'ask #101/');
+    await type('New todo', 'ask #101/');
   });
   then('the strip offers /Sven', () => {
     expectShows('/Sven');
@@ -69,15 +69,15 @@ scenario('An abbreviation in the text switches the place whose loops and counter
     await openApp({settings: settings()});
     await tapTab('Projects');
     await tap(/^Website/);
-    await focus('New task');
-    await type('New task', 'ask #101/');
+    await focus('New todo');
+    await type('New todo', 'ask #101/');
   });
   then('sven is not offered - he belongs to Team', () => {
     expectNotShows('/Sven');
   });
   when('I write "#TE ask #101/" instead', async () => {
-    await type('New task', '');
-    await type('New task', '#TE ask #101/');
+    await type('New todo', '');
+    await type('New todo', '#TE ask #101/');
   });
   then('the strip offers /Sven', () => {
     expectShows('/Sven');
@@ -89,14 +89,15 @@ scenario('Daily offers the loops of the places the active context shows', {featu
   when('on Daily I write "#workshop/"', async () => {
     await openApp({settings: settings(true)});
     await tapTab('Daily');
-    await focus('New task');
-    await type('New task', 'plan #workshop/');
+    await tap('+ Todo');
+    await focus('New todo');
+    await type('New todo', 'plan #workshop/');
   });
   then('it offers /offsite', () => {
     expectShows('/offsite');
   });
   when('I write "#build/"', async () => {
-    await type('New task', 'plan #build/');
+    await type('New todo', 'plan #build/');
   });
   then('nothing of Home is offered', () => {
     expectNotShows('/shed');
