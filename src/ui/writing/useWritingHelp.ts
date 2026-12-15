@@ -35,10 +35,10 @@ import {Selection} from '../../domain/clipboardText';
 import {formatFullDate, formatTimeSpan} from '../../domain/dateFormat';
 import {tagSpans} from '../../domain/markdown';
 import {parseMeetingWhen, todayIso} from '../../domain/meetingTime';
-import {applyCompletion, completions, UnfinishedTag, unfinishedTagAt} from '../../domain/writing/completion';
-import {insertedSpan, isBurst, tagsEndedBy} from '../../domain/writing/insertion';
+import {applyCompletion, completions, NO_SCOPE, UnfinishedTag, unfinishedTagAt} from '../../domain/writing/completion';
+import {caretAfterChange, insertedSpan, isBurst, tagsEndedBy} from '../../domain/writing/insertion';
 import {UsualSlot} from '../../domain/writing/meetingHints';
-import {readDate, readTime} from '../../domain/writing/readDateTime';
+import {hasLookAlike, readDate, readTime} from '../../domain/writing/readDateTime';
 import {
   addAgainHint,
   MAX_SHOWN_FIXES,
@@ -53,7 +53,7 @@ import {
   timeLabel,
 } from '../../domain/writing/stripContent';
 import {checkTags, normalizeTagSpacing, replaceTag, TagFinding} from '../../domain/writing/tagCheck';
-import {currentKnownTagIndex} from '../../storage/knownTagIndex';
+import {currentKnownTagIndex, scopeTags} from '../../storage/knownTagIndex';
 import {forgetFix, getLearnedFixesSync, learnFix, loadLearnedFixes} from '../../storage/learnedTagFixes';
 import {errorMessage} from '../../utils/errorMessage';
 import {log, logWarn} from '../../utils/log';
@@ -70,6 +70,12 @@ export interface WritingHelpOptions {
   /** Focused again after a tap on the strip, so the strip stays and writing goes on. */
   inputRef?: RefObject<TextInput | null>;
   recentTags?: readonly string[];
+  /**
+   * The Project/Area the item goes to with `text` - an abbreviation tag in it
+   * switches it - or null for the Inbox; its loops and counterparts come first
+   * in completions (technical-design-writing-help.md §10.4). Absent: no place.
+   */
+  scopeOf?: (text: string) => string | null;
   /** Where the item's page would go with `text` (§1.7); null when that is not known. */
   place?: (text: string) => PagePlace | null;
   /** A meeting's date and time strips: past or overlap. */
@@ -164,9 +170,10 @@ export function useWritingHelp(options: WritingHelpOptions) {
   const keptRef = useRef(new Set<string>());
   const undoRef = useRef<{text: string; forget: string[]} | null>(null);
   const completionRef = useRef<UnfinishedTag | null>(null);
-  // The cursor right after the change that started the moment: a selection
-  // change to anywhere else is a touch, and ends the moment.
-  const momentCursorRef = useRef<number | null>(null);
+  // Where the last change left the cursor (and, before a spacing fix, where
+  // the field itself put it): a cursor report there is the change's own; one
+  // anywhere else is a touch, and ends the moment.
+  const ownCursorsRef = useRef<number[]>([]);
   const askedRef = useRef(false);
   const statusId = useRef(`writing.${++nextHelpInstance}`).current;
   // Paste among the starters: read once per focus (§3.3), never polled.
@@ -188,7 +195,7 @@ export function useWritingHelp(options: WritingHelpOptions) {
     setSelectionOverride(selection);
   };
   const startMoment = (next: StripMoment | null, cursor: number | null) => {
-    momentCursorRef.current = cursor;
+    ownCursorsRef.current = cursor === null ? [] : [cursor];
     setMoment(next);
   };
   const refocus = () => {
@@ -203,8 +210,14 @@ export function useWritingHelp(options: WritingHelpOptions) {
   const offerCompletion = (text: string, cursor: number | null, at: 'rest' | 'burst'): boolean => {
     if (field !== 'text' || cursor === null) return false;
     const unfinished = unfinishedTagAt(text, cursor);
-    const offered = unfinished ? completions(unfinished.token, currentKnownTagIndex(options.recentTags ?? NO_RECENT)) : [];
-    if (!unfinished || offered.length === 0) return false;
+    if (!unfinished) return false;
+    // None for a tag that is complete and known (`#daily`), except `type/`, which offers that type's subtags.
+    const index = currentKnownTagIndex(options.recentTags ?? NO_RECENT);
+    const token = unfinished.token.toLowerCase();
+    if (!token.endsWith('/') && index.has(token)) return false;
+    const scope = options.scopeOf ? scopeTags(options.scopeOf(text)) : NO_SCOPE;
+    const offered = completions(unfinished.token, index, scope);
+    if (offered.length === 0) return false;
     if (moment?.kind !== 'complete') log(`writing: complete at=${at} n=${offered.length}`);
     completionRef.current = unfinished;
     setShowClipboard(false);
@@ -219,13 +232,21 @@ export function useWritingHelp(options: WritingHelpOptions) {
     return {kind: 'feedback', text: placeFeedback(place)};
   };
 
-  const changeText = (next: string, span: ReturnType<typeof insertedSpan>) => {
+  /**
+   * One change of a text field. `normalized`: the spacing fix shortened the text;
+   * `rawCursor` is where the field itself puts the cursor before that fix - its
+   * next cursor report may still say so, and is the change's own.
+   */
+  const changeText = (next: string, span: ReturnType<typeof insertedSpan>, normalized: boolean, rawCursor: number) => {
     const burst = isBurst(span);
     const checked = burst && span ? [span] : tagsEndedBy(next, span);
     if (checked.length === 0) {
       write(next);
+      const caret = caretAfterChange(value, next);
+      if (normalized) moveCursor(caret);
       // A typed character: the cursor rests after it.
-      if (!offerCompletion(next, span ? span.end : null, 'rest') && moment) startMoment(null, null);
+      if (!offerCompletion(next, caret, 'rest') && moment) startMoment(null, null);
+      if (normalized) ownCursorsRef.current = [caret, rawCursor];
       return;
     }
     const index = currentKnownTagIndex(options.recentTags ?? NO_RECENT);
@@ -238,9 +259,10 @@ export function useWritingHelp(options: WritingHelpOptions) {
     if (burst && span) log(`writing: burst len=${span.end - span.start} tags=${tagCount} fix=${flagged.length} learned=${learned.length}`);
     write(text);
     // After what was inserted: a burst's end, or the typed space or punctuation that ended the tag.
-    const end = Math.max(span ? span.end : 0, checked[checked.length - 1].end);
+    const end = Math.max(caretAfterChange(value, next), checked[checked.length - 1].end);
     const cursor = end + (text.length - next.length);
-    if (learned.length > 0) moveCursor(cursor);
+    // A spacing fix or a learned fix shortened the text: the field's cursor is put where it belongs.
+    if (learned.length > 0 || normalized) moveCursor(cursor);
     const merged = mergeFixes(pending, flagged, text);
     if (flagged.length > 0) {
       setPending(merged);
@@ -250,21 +272,24 @@ export function useWritingHelp(options: WritingHelpOptions) {
     if (learned.length > 0) {
       undoRef.current = {text: next, forget: learned.map(f => f.written)};
       startMoment({kind: 'read', label: readAsLabel(learned.map(f => `#${f.suggestion}`).join(' '))}, cursor);
-      return;
+    } else if (!offerCompletion(text, cursor, burst ? 'burst' : 'rest')) {
+      startMoment(merged.length === 0 && tagCount > 0 ? feedbackFor(text) : null, cursor);
     }
-    if (burst && offerCompletion(text, cursor, 'burst')) return;
-    startMoment(merged.length === 0 && tagCount > 0 ? feedbackFor(text) : null, cursor);
+    ownCursorsRef.current = [cursor, rawCursor];
   };
 
+  /**
+   * One change of a date or time field (technical-design-writing-help.md §1.6, §10.4). A reading
+   * that writes into the field needs recognition's burst or a look-alike letter (`g` for 9), so
+   * digits typed one by one are never rewritten halfway; a choice writes nothing and is offered on
+   * every change (`1` -> 13:00 or 1:00).
+   */
   const changeDateTime = (next: string, span: ReturnType<typeof insertedSpan>) => {
-    if (!isBurst(span)) {
-      if (moment) startMoment(null, null);
-      write(next);
-      return;
-    }
-    const reading = field === 'date' ? readDate(next, todayIso(new Date())) : readTime(next);
-    log(`writing: burst field=${field} reading=${reading.kind}`);
-    if (reading.kind === 'read') {
+    const burst = isBurst(span);
+    const lookAlike = hasLookAlike(field === 'date' ? 'date' : 'time', next);
+    const reading = !next.trim() ? null : field === 'date' ? readDate(next, todayIso(new Date())) : readTime(next);
+    if (reading && (burst || lookAlike)) log(`writing: ${burst ? 'burst' : 'look-alike'} field=${field} reading=${reading.kind}`);
+    if (reading?.kind === 'read' && (burst || lookAlike)) {
       write(reading.value);
       undoRef.current = {text: next, forget: []};
       const what = field === 'date' ? formatFullDate(reading.value) : timeLabel(reading.value) ?? reading.value;
@@ -273,8 +298,8 @@ export function useWritingHelp(options: WritingHelpOptions) {
       return;
     }
     write(next);
-    if (reading.kind === 'choice') {
-      startMoment({kind: 'choice', options: reading.values.map(v => ({value: v, label: choiceLabel(field, v)}))}, span ? span.end : null);
+    if (reading?.kind === 'choice') {
+      startMoment({kind: 'choice', options: reading.values.map(v => ({value: v, label: choiceLabel(field, v)}))}, caretAfterChange(value, next));
     } else if (moment) startMoment(null, null);
   };
 
@@ -284,7 +309,7 @@ export function useWritingHelp(options: WritingHelpOptions) {
     askedRef.current = false;
     if (hint) setHint(null);
     if (isBurst(span) && showClipboard) setShowClipboard(false);
-    if (field === 'text') changeText(next, span);
+    if (field === 'text') changeText(next, span, next !== raw, caretAfterChange(value, raw));
     else changeDateTime(next, span);
   };
 
@@ -297,7 +322,8 @@ export function useWritingHelp(options: WritingHelpOptions) {
     const collapsed = selection.start === selection.end;
     // A selection shows the clipboard view; when it ends, the suggestions come back.
     if (options.suggest) setView(collapsed ? 'suggest' : 'clipboard');
-    if (moment && collapsed && selection.start === momentCursorRef.current) return;
+    if (collapsed && ownCursorsRef.current.includes(selection.start)) return;
+    ownCursorsRef.current = collapsed ? [selection.start] : [];
     if (collapsed && fixes.length === 0 && offerCompletion(value, selection.start, 'rest')) return;
     if (moment) startMoment(null, null);
   };
@@ -393,7 +419,8 @@ export function useWritingHelp(options: WritingHelpOptions) {
       moveCursor(cursor);
       // The tag's counterparts or loops follow, as after a recognized `type/`.
       const unfinished = unfinishedTagAt(text, cursor);
-      const offered = unfinished ? completions(unfinished.token, currentKnownTagIndex(options.recentTags ?? NO_RECENT)) : [];
+      const scope = options.scopeOf ? scopeTags(options.scopeOf(text)) : NO_SCOPE;
+      const offered = unfinished ? completions(unfinished.token, currentKnownTagIndex(options.recentTags ?? NO_RECENT), scope) : [];
       if (unfinished && offered.length > 0) {
         completionRef.current = unfinished;
         startMoment({kind: 'complete', token: unfinished.token, options: offered}, cursor);

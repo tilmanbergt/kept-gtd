@@ -393,3 +393,53 @@ Built in steps W1-W8 on `feature/writing-help`, as designed except where noted.
 - Still on the device: the checklist of §7 (one `onChangeText` per recognition burst on the A5 X,
   the strip's single redraw, date/time strips, lasso capture, Settings → Input fix), as listed in
   the commits' Device test blocks.
+
+### 10.4 Changes after the first device test
+
+Decided with Tilman after trying the merged build:
+
+- **Completion at the cursor** (replaces "Completion only after a burst" in §10.2): completions show
+  whenever the cursor sits right after an unfinished tag - after recognition, after a typed letter,
+  or after a tap that puts the cursor there - and not once a space follows, nor for a tag that is
+  known as it is (except `type/`, which offers the counterparts). Cost per keystroke or cursor report
+  inside a tag: about 0.2 ms with 3,000 tags (Jest); a cursor report elsewhere sets no state.
+- **Bug: recognition's "# Dai" lost its completion.** The spacing fix shortened the text, but the
+  field's next cursor report still named the old position, which the hook took for a touch and ended
+  the moment. The hook now puts the cursor where it belongs after a spacing fix and treats both
+  positions as the change's own.
+- **Usual slot per field** (replaces "One tap fills date, time and end", §1.6): the date strip offers
+  the usual date (unless the field holds it), the time strip, while empty, the usual time and end;
+  each fills only its own field. The usual time is the series' usual time, whatever weekday is chosen.
+- **The time strip is drawn over the whole time row**, so "… · overlaps …" stays on one line; strip
+  labels never wrap, and the other meeting's title is cut to 20 characters.
+- **Second round of device feedback:**
+  - Date and time fields read a look-alike letter on any change, even a single one (`g` -> 9:00);
+    a choice (`1` -> 13:00 or 1:00) is offered on every change, since it writes nothing; digits
+    typed one by one are read only after a burst. `bis` is no range word any more.
+  - After `type/` the strip shows only `/name`, up to four, narrowed by what follows the slash.
+  - Spelling (`domain/writing/tagCase.ts`): what the user wrote keeps its letters, what Kept adds is
+    lower case; an abbreviation is always upper case; a counterpart not yet started is capitalised;
+    a fix keeps the first letter's case (`#DaiIy` -> `#Daily`).
+  - The place (`storage/knownTagIndex.ts` `scopeTags`): the active loops (`## Loops`) and active
+    counterparts (`## Threads`) of the item's scope come first in completions, also when nothing is
+    tagged with them yet; unused counterparts follow the used ones of a thread type. Daily, Week,
+    Month and the Inbox take the places the active context shows; an abbreviation in the text
+    switches the place. Unused loops are not in the global index, so they never show outside their
+    place.
+
+### 10.5 On top of the Quick Add redesign
+
+The two rounds of §10.4 were built on the first Writing help release; the Quick Add redesign
+(`technical-design-quickadd-redesign.md`) had meanwhile reworked the strip on `main`. Merged on top
+of it, the redesign's structure stays and §10.4 is carried into it as follows:
+
+- **Kept from §10.4:** scope-aware completion with the place's loops and counterparts
+  (`scopeOf` option of `useWritingHelp`, `draftScope` in `ui/writing/notePlace.ts`), the spelling
+  rules of `tagCase.ts` (completion labels are `#Sparring`, `/Jordan`; a tap writes the whole tag),
+  no completion for a known tag except `type/`, the cursor fix after a spacing change (the hook keeps
+  both positions as its own), look-alike digits on any change and a choice on every change in date
+  and time fields.
+- **Taken from the redesign instead:** completion at rest after typing (its own implementation), the
+  usual slot behind the strip's *Suggest* view (the date's usual day also fills the usual time while
+  the time field is empty - "usual date and time apart" of §10.4 is dropped), the clipboard square in
+  place of **Edit ›**, an abbreviation offered as `#GR` without its project's name.

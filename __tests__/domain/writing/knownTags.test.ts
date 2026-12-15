@@ -1,6 +1,7 @@
 // docs/dev/history/technical-design-writing-help.md §1.2, §1.3, §3.1, §7.
 import {buildKnownTagIndex, KnownTagSources} from '../../../src/domain/writing/knownTags';
 import {checkTags} from '../../../src/domain/writing/tagCheck';
+import {completions, unfinishedTagAt} from '../../../src/domain/writing/completion';
 
 function sources(over: Partial<KnownTagSources> = {}): KnownTagSources {
   return {setupTags: [], abbrevs: [], counterparts: [], contextTags: [], reservedTags: [], recentTags: [], usedTags: [], ...over};
@@ -88,7 +89,7 @@ describe('buildKnownTagIndex', () => {
 });
 
 describe('performance (design §7)', () => {
-  it('builds an index of 3,000 tags in under 50 ms and checks a burst in under 1 ms', () => {
+  it('builds an index of 3,000 tags in under 50 ms, checks a burst and completes a tag in under 1 ms', () => {
     // 3,000 word-like tags (a fixed pseudo-random sequence), a third of them nested.
     let seed = 7;
     const letter = () => {
@@ -102,7 +103,7 @@ describe('performance (design §7)', () => {
     let index = buildKnownTagIndex(sources());
     for (let run = 0; run < 3; run++) {
       const t0 = performance.now();
-      index = buildKnownTagIndex(sources({usedTags: used, recentTags: used.slice(0, 30).map(u => u.tag)}));
+      index = buildKnownTagIndex(sources({usedTags: used, recentTags: used.slice(0, 30).map(u => u.tag), threadTypes: ['type3']}));
       build = Math.min(build, performance.now() - t0);
     }
     const text = `stand-up #DaiIy with #${used[1].tag}x and #type3/persn9 #${used[4].tag.toUpperCase()}`;
@@ -117,7 +118,22 @@ describe('performance (design §7)', () => {
     }
     // The measured times, for the release report.
     process.stdout.write(`writing-help perf: index of ${index.size} tags built in ${build.toFixed(1)} ms, burst check ${check.toFixed(3)} ms\n`);
+    // Completion runs on every keystroke and cursor report inside a tag: the unfinished tag and the prefix walk.
+    // With a place of 50 loops and 200 counterparts, after a type and a slash and after a plain prefix.
+    const scope = {loops: used.slice(0, 50).map(u => `type1/${u.tag.split('/').pop()}`), counterparts: used.slice(50, 250).map(u => u.tag.split('/').pop() ?? '')};
+    const fields = [`stand-up #${used[2].tag.slice(0, 2)}`, 'ask #type3/', 'ask #type3/a'];
+    for (const f of fields) unfinishedTagAt(f, f.length);
+    const t2 = performance.now();
+    for (let i = 0; i < runs; i++) {
+      for (const f of fields) {
+        const unfinished = unfinishedTagAt(f, f.length);
+        if (unfinished) completions(unfinished.token, index, scope);
+      }
+    }
+    const complete = (performance.now() - t2) / runs / fields.length;
+    process.stdout.write(`writing-help perf: completion ${complete.toFixed(3)} ms\n`);
     expect(build).toBeLessThan(50);
     expect(check).toBeLessThan(1);
+    expect(complete).toBeLessThan(1);
   });
 });

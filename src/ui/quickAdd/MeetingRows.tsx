@@ -55,6 +55,7 @@ export function MeetingInputRow({core, meeting, textColor, borderColor, placehol
           <DateInput
             value={meeting.fields.date}
             onChangeText={meeting.setDate}
+            help={{content: meeting.dateHelp.strip, actions: meeting.dateHelp.actions}}
             placeholder="YYYY-MM-DD"
             placeholderColor={placeholderColor}
             textColor={textColor}
