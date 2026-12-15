@@ -5,6 +5,9 @@
 module.exports = {
   collectCoverageFrom: ['App.tsx', 'src/**/*.{ts,tsx}', '!src/generated/**'],
   coverageReporters: ['json-summary', 'lcov'],
+  // A loaded machine (coverage, every worker busy) can take far longer than Jest's 5 s for a scenario's
+  // first render. A test cut off by the timeout keeps rendering after its teardown and fails others with it.
+  testTimeout: 30000,
   projects: [
     {
       displayName: 'unit',
