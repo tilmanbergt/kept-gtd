@@ -419,7 +419,8 @@ export function useWritingHelp(options: WritingHelpOptions) {
       moveCursor(cursor);
       // The tag's counterparts or loops follow, as after a recognized `type/`.
       const unfinished = unfinishedTagAt(text, cursor);
-      const offered = unfinished ? completions(unfinished.token, currentKnownTagIndex(options.recentTags ?? NO_RECENT)) : [];
+      const scope = options.scopeOf ? scopeTags(options.scopeOf(text)) : NO_SCOPE;
+      const offered = unfinished ? completions(unfinished.token, currentKnownTagIndex(options.recentTags ?? NO_RECENT), scope) : [];
       if (unfinished && offered.length > 0) {
         completionRef.current = unfinished;
         startMoment({kind: 'complete', token: unfinished.token, options: offered}, cursor);

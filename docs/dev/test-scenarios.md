@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-294 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+295 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -2674,6 +2674,14 @@ Test: `__tests__/scenarios/writingHelpPlaces.test.tsx` · design: `docs/dev/hist
 - **Then** nothing of Home is offered
 
 Test: `__tests__/scenarios/writingHelpPlaces.test.tsx` · design: `docs/dev/history/technical-design-writing-help.md` · help: `quick-add.md#completing-a-tag`
+
+### The Loop starter offers the place's new loop too
+
+- **Given** area "Team" has the loop #workshop/offsite, and no todo or meeting uses it
+- **When** in Team's Quick Add I tap Loop, then #workshop
+- **Then** the strip offers /offsite
+
+Test: `__tests__/scenarios/writingHelpPlaces.test.tsx` · design: `docs/dev/history/technical-design-writing-help.md` · help: `quick-add.md#starting-with-a-thread-or-loop`
 
 ### An empty meeting title offers Thread and Loop, and Paste while the clipboard has text
 

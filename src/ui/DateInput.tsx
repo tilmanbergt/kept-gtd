@@ -70,6 +70,8 @@ interface Props {
   containerStyle?: StyleProp<ViewStyle>;
   /** Extra input styling (e.g. ReviewScreen's pill-shaped corners) applied over the defaults. */
   inputStyle?: StyleProp<TextStyle>;
+  /** The writing help's part of the built-in strip (lasso capture), so a reading shows with Undo. */
+  help?: DateStripHelp;
 }
 
 const DateInput = forwardRef<DateInputHandle, Props>(function DateInput(
@@ -86,6 +88,7 @@ const DateInput = forwardRef<DateInputHandle, Props>(function DateInput(
     onFocusChange,
     containerStyle,
     inputStyle,
+    help,
   },
   ref,
 ): React.JSX.Element {
@@ -116,7 +119,7 @@ const DateInput = forwardRef<DateInputHandle, Props>(function DateInput(
         editable={editable}
       />
       {onFocusChange ? null : (
-        <DateNudgeStrip visible={focused} value={value} onChangeText={onChangeText} textColor={textColor} borderColor={borderColor} />
+        <DateNudgeStrip visible={focused} value={value} onChangeText={onChangeText} help={help} textColor={textColor} borderColor={borderColor} />
       )}
     </View>
   );

@@ -55,6 +55,7 @@ export function MeetingInputRow({core, meeting, textColor, borderColor, placehol
           <DateInput
             value={meeting.fields.date}
             onChangeText={meeting.setDate}
+            help={{content: meeting.dateHelp.strip, actions: meeting.dateHelp.actions}}
             placeholder="YYYY-MM-DD"
             placeholderColor={placeholderColor}
             textColor={textColor}
@@ -113,16 +114,6 @@ export function MeetingMetaRows({core, meeting, textColor, borderColor, placehol
           borderColor={borderColor}
         />
       </View>
-      {/* The time strip hovers above the row, left-aligned over the time field: the
-          row's width keeps "15:30 – 16:30 · 1 h · overlaps …" on one line (§3.4). */}
-      <WritingStrip
-        visible={meeting.timeFocused}
-        content={meeting.timeHelp.strip}
-        actions={meeting.timeHelp.actions}
-        placement="above-left"
-        textColor={textColor}
-        borderColor={borderColor}
-      />
     </View>
   );
 }

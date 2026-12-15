@@ -103,3 +103,15 @@ scenario('Daily offers the loops of the places the active context shows', {featu
     expectNotShows('/shed');
   });
 });
+
+scenario('The Loop starter offers the place\'s new loop too', {feature: 'Writing help', design: 'technical-design-writing-help.md', help: 'quick-add.md#starting-with-a-thread-or-loop'}, () => {
+  given('area "Team" has the loop #workshop/offsite, and no todo or meeting uses it', places);
+  when('in Team\'s Quick Add I tap Loop, then #workshop', async () => {
+    await openArea('Team');
+    await tap('Loop');
+    await tap('#workshop');
+  });
+  then('the strip offers /offsite', () => {
+    expectShows('/offsite');
+  });
+});
