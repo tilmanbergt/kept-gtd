@@ -10,6 +10,8 @@ or your project/area files are stored.
 
 ## [Unreleased]
 
+## [0.26.0] — 2026-12-16
+
 ### New
 - Writing help in Quick Add: after handwriting recognition writes a word, the strip over the tabs
   checks it. A tag close to one you use (`#Iena`, `#sparrlng`) gets a suggestion - **→ #Lena**,
