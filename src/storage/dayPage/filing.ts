@@ -138,3 +138,24 @@ export async function itemAsWritten(settings: GtdParaSettings, item: ItemRef, da
   await freshen(item.owner, item.path);
   return item.kind === 'task' ? tasksOf(item).some(t => t.text === item.text) : meetingsOf(item).some(m => m.title === item.text && m.date === date);
 }
+
+/**
+ * Kept's own version of a row's item after it was changed in Kept (R17: Kept wins, its text goes
+ * back into the row's text box): a todo by its day source among the todos no other row of that day
+ * holds, a meeting by its day and start. Null unless exactly one matches.
+ */
+export async function keptVersion(settings: GtdParaSettings, row: Row, otherTexts: string[]): Promise<ItemRef | null> {
+  if (!row.item) return null;
+  const {base} = await context(settings);
+  const item = row.item;
+  await freshen(item.owner, item.path);
+  if (item.kind === 'meeting') {
+    const found = meetingsOf(item).filter(m => m.date === row.date && m.time === (row.start ?? ''));
+    return found.length === 1 ? {...item, text: found[0].title} : null;
+  }
+  const noteKey = sourceKey(row.notePath, base);
+  if (!noteKey) return null;
+  const key = daySourceKey(noteKey, row.date);
+  const found = tasksOf(item).filter(t => t.fields.source === key && !otherTexts.includes(t.text));
+  return found.length === 1 ? {...item, text: found[0].text} : null;
+}

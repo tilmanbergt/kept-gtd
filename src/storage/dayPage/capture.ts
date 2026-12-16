@@ -15,6 +15,7 @@ import {dayPageOf, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, PEN, PlacedStroke, StrokeClass} from '../../domain/dayPage/ink';
 import {PAGE, slotBand, yOfTime, zoneOf} from '../../domain/dayPage/layout';
 import {isDayNotePath} from '../../domain/dayPage/pageRef';
+import {normalizeNotePath} from '../../domain/returnContext';
 import {Effect, onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, Row, rowId, Step} from '../../domain/dayPage/rows';
 import {normaliseRowText} from '../../domain/dayPage/text';
 import {HostQueue} from '../../domain/hostQueue';
@@ -36,9 +37,9 @@ import {getLearnedFixesSync, loadLearnedFixes} from '../learnedTagFixes';
 import {closeMarkQuietly, createMarkFromStrokes} from '../marks';
 import {loadSettings} from '../settingsStorage';
 import {dateOfDayPage, forgetDayPages} from './dayNote';
-import {fileRow, itemAsWritten} from './filing';
-import {readRowBox, replaceRow} from './rowWrites';
-import {flushRecord, forgetRecord, getRow, putRow, rowsOfDay} from './record';
+import {fileRow, itemAsWritten, keptVersion} from './filing';
+import {readRowBox, replaceRow, rewriteRowBox} from './rowWrites';
+import {flushRecord, forgetRecord, getRow, putRow, rowsOfDay, rowsWhere} from './record';
 
 const KEY = 'dayPage';
 /** A row's error when its text box was edited on the page after the item changed in Kept (R17). */
@@ -131,7 +132,10 @@ function onPenUp(payload: unknown, at: number): void {
 }
 
 async function currentNote(): Promise<string | null> {
-  if (!openNote) {openNote = {path: await getCurrentNotePath()};}
+  if (!openNote) {
+    const raw = await getCurrentNotePath();
+    openNote = {path: raw ? normalizeNotePath(raw) : null};
+  }
   return openNote.path;
 }
 
@@ -285,17 +289,18 @@ function inkRects(row: Row): PxRect[] {
  * R9a / R17: the row's text box was edited on the page - its item takes the new text, unless the
  * item was changed in Kept since; then the box is left for the write window (Kept wins).
  */
-async function readBack(job: Job, row: Row): Promise<void> {
+async function readBack(job: Job, row: Row): Promise<'none' | 'taken' | 'notTaken'> {
   const text = await readRowBox(row, job.page, job.path);
-  if (text === null || text === row.text || !row.item) {return;}
+  if (text === null || text === row.text || !row.item) {return 'none';}
   if (!(await itemAsWritten(job.settings, row.item, row.date))) {
     await putRow({...row, error: CHANGED_IN_KEPT});
     log('dayPage: page edit not taken, changed in Kept', row.kind);
-    return;
+    return 'notTaken';
   }
   const item = await fileRow(job.settings, row, text);
   await putRow({...row, text, item, error: null});
   log('dayPage: page edit taken', row.kind);
+  return 'taken';
 }
 
 async function restyle(job: Job, strokeNum: number, rect: PxRect | null, colour: keyof typeof PEN): Promise<void> {
@@ -368,6 +373,121 @@ export function settleDayMark(notePath: string, source: MarkSource, savedText: s
       }
     });
   });
+}
+
+/** Runs `write` on the capture queue inside the page-write gate (the Page pill's printed elements). */
+export function queueDayPageWrite<T>(label: string, write: () => Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    queue.queue(label, async () => {
+      try {
+        resolve(await withGate(write));
+      } catch (e) {
+        // silent: the caller gets the error and logs it
+        reject(e);
+      }
+    });
+  });
+}
+
+/** What the write window did, for the log and the status line. */
+export interface WindowResult {
+  rerun: number;
+  recoloured: number;
+  replaced: number;
+  editsTaken: number;
+  /** Text-box edits not taken because the item changed in Kept (R17). */
+  editsNotTaken: number;
+}
+
+/**
+ * The write window (design-day-page §5.2), on the capture queue so it never meets a pen-up job:
+ * with the day note `path` open, rows cut off or failed run again, boxes get their pending colour,
+ * "when Kept opens" replaces recognised rows, `printToday` rewrites today's printed elements, and
+ * today's text boxes are read back - an edit is taken while the item reads as Kept wrote it, else
+ * Kept's version goes back into the box. Never throws; a row that fails again stays failed.
+ */
+export function runWriteWindow(settings: GtdParaSettings, path: string, today: string, printToday: () => Promise<unknown>): Promise<WindowResult> {
+  const result: WindowResult = {rerun: 0, recoloured: 0, replaced: 0, editsTaken: 0, editsNotTaken: 0};
+  return new Promise(resolve => {
+    queue.queue('dayPage.window', async () => {
+      try {
+        openNote = {path};
+        await flushRecord();
+        const dayPage = dayPageOf(settings);
+        const jobOf = (row: Row): Job => ({settings, dayPage, path, page: row.page, date: row.date, at: Date.now(), dotRect: null});
+        const year = Number(/(\d{4})\.note$/.exec(path)?.[1] ?? today.slice(0, 4));
+        for (const stored of await rowsWhere(year, r => r.notePath === path)) {
+          let row = stored;
+          try {
+            row = await windowRow(jobOf(row), row, result);
+          } catch (e) {
+            logWarn('dayPage window: row failed', row.kind, errorMessage(e));
+          }
+        }
+        await withGate(printToday).catch(e => logWarn('dayPage window: printing failed', errorMessage(e)));
+        const todaysRows = await rowsOfDay(path, today);
+        for (const row of todaysRows.filter(r => r.state === 'replaced')) {
+          try {
+            const read = await readBack(jobOf(row), row);
+            if (read === 'taken') {result.editsTaken += 1;}
+            const current = (await getRow(path, row.id, row.date)) ?? row;
+            if (current.error === CHANGED_IN_KEPT) {
+              result.editsNotTaken += 1;
+              await keptWins(jobOf(current), current, todaysRows.filter(r => r.id !== row.id).map(r => r.item?.text ?? ''));
+            }
+          } catch (e) {
+            logWarn('dayPage window: reading a text box failed', row.kind, errorMessage(e));
+          }
+        }
+        log('dayPage window', `rerun=${result.rerun}`, `recoloured=${result.recoloured}`, `replaced=${result.replaced}`, `taken=${result.editsTaken}`, `notTaken=${result.editsNotTaken}`);
+      } catch (e) {
+        logError('dayPage window failed', errorMessage(e));
+      } finally {
+        await flushRecord();
+        resolve(result);
+      }
+    });
+  });
+}
+
+/** One row in the write window; returns it as stored afterwards. */
+async function windowRow(job: Job, row: Row, result: WindowResult): Promise<Row> {
+  const again = async (effects: Effect[]) => {
+    result.rerun += 1;
+    await run(job, {row: {...row, state: 'received', error: null}, effects});
+    return (await getRow(row.notePath, row.id, row.date)) ?? row;
+  };
+  if (row.state === 'received' || (row.state === 'failed' && !row.item)) {
+    // Filing cut off or refused: the text is known. Recognition cut off: only with the ink still known.
+    if (row.text) {return again([{kind: 'file', text: row.text, update: row.item}]);}
+    if (inkOf(job, row).some(s => strokesOf(row, [s.num]).length > 0)) {return again([{kind: 'recognise'}]);}
+    if (row.state !== 'failed') {await putRow(onFailed(row, 'ink not known any more'));}
+    return row;
+  }
+  if (row.pendingColour) {
+    await restyle(job, row.commitNum, rectOfNum(row, row.commitNum), row.pendingColour);
+    row = {...row, pendingColour: null};
+    await putRow(row);
+    result.recoloured += 1;
+  }
+  if (row.state === 'recognised' && job.dayPage.replaceMode === 'onOpen' && inkRects(row).length > 0) {
+    await run(job, {row, effects: [{kind: 'replace'}]});
+    result.replaced += 1;
+    return (await getRow(row.notePath, row.id, row.date)) ?? row;
+  }
+  return row;
+}
+
+/** R17: the item changed in Kept since the text box was written - Kept's version goes into the box. */
+async function keptWins(job: Job, row: Row, otherTexts: string[]): Promise<void> {
+  const item = await keptVersion(job.settings, row, otherTexts);
+  if (!item) {
+    log('dayPage window: Kept\'s version not found, text box left', row.kind);
+    return;
+  }
+  await withGate(() => rewriteRowBox(row, job.page, job.path, item.text));
+  await putRow({...row, item, text: item.text, error: null});
+  log('dayPage window: text box rewritten', row.kind);
 }
 
 /** Test-only: a fresh start - listener off, nothing noted, nothing remembered of any note. */

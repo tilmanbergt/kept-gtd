@@ -31,7 +31,14 @@ Opened from a PDF or EPUB, Kept can't create notes (a limit of the Supernote): *
 
 When you open Kept from the sidebar on a day page, Daily's pill turns into **‹ Page**, filled black: one tap takes you back to the page.
 
-Each time Kept opens over today's page, it rewrites the header, the meetings and the printed todos, so a meeting you moved in Kept moves on the page too. Past pages stay as they were.
+Each time Kept opens over the day note, it catches up there:
+
+- today's page gets its header, meetings and printed todos again, so a meeting you moved in Kept moves on the page too; past pages keep theirs;
+- a line Kept couldn't read or file before (the reading failed, or Kept was stopped in between) is tried again;
+- a box that couldn't change colour yet gets its colour, and with **When Kept opens** the filed lines are [replaced by text](day-page.md#replacing-the-handwriting);
+- an edit you made in one of today's text boxes goes into its todo or meeting.
+
+Opened from any other note, Kept changes nothing on the day note; its work waits for the next time.
 
 ## Writing a todo
 
@@ -73,7 +80,7 @@ Once a line is filed, Kept can put typed text in its place: your handwriting of 
 
 A dot in a light-grey box does nothing; a line that wasn't read stays handwriting.
 
-The text box is yours to correct: change its text in the note, then put a dot in the ticked box, and Kept changes the todo or meeting to match - in the place where it is now. If the todo was changed in Kept as well since, Kept's version wins and the text box is written again.
+The text box is yours to correct: change its text in the note, then put a dot in the ticked box, and Kept changes the todo or meeting to match - in the place where it is now. Without a dot, the edit is taken the next time Kept opens over the page. If the todo was changed in Kept as well since, Kept's version wins: the text box is written again and the status line says "1 edit on the page not taken: changed in Kept".
 
 ## Settings
 

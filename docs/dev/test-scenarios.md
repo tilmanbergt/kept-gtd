@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-316 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+320 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -770,6 +770,39 @@ Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
 - **And** switching it off hides the settings again
 
 Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
+
+### Replace "when Kept opens": the handwriting is replaced the next time Kept opens over the page
+
+- **Given** a filed row, with Replace handwriting set to when Kept opens
+- **When** I open Kept from the day page
+- **Then** the row is a text box now
+
+Test: `__tests__/scenarios/dayPageWindow.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### A row whose reading failed is read again when Kept opens
+
+- **Given** the recognizer failed for a row
+- **When** I open Kept from the day page
+- **Then** the todo is filed and its box is black
+
+Test: `__tests__/scenarios/dayPageWindow.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### An edit on the page after the todo changed in Kept: Kept's text goes back into the box, and the status line says so
+
+- **Given** a replaced row whose todo was renamed in Kept to "Ring Lena"
+- **When** I change the text box on the page and open Kept from the day page
+- **Then** the todo keeps Kept's text and the text box shows it again
+- **And** the status line says the edit was not taken
+
+Test: `__tests__/scenarios/dayPageWindow.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### An edit on the page is taken when Kept opens
+
+- **Given** a replaced row
+- **When** I change its text box and open Kept from the day page, without a dot
+- **Then** the todo has the new text
+
+Test: `__tests__/scenarios/dayPageWindow.test.tsx` · help: `day-page.md#replacing-the-handwriting`
 
 ### A row with a box becomes an Inbox todo from the day page, and the box turns black
 

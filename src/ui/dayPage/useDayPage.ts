@@ -6,7 +6,7 @@
  * yearly note when missing, are created with Kept's elements on it). Messages go to the status
  * line; the pill itself only shows the state.
  */
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
 import {DayPageSettings, dayPageOf} from '../../domain/dayPage/dayPageSettings';
 import {dayNoteName, yearOf} from '../../domain/dayPage/pageRef';
 import {formatFullDate} from '../../domain/dateFormat';
@@ -16,7 +16,9 @@ import {NoteCreationBlockedError} from '../../domain/noteCreation';
 import {normalizeNotePath} from '../../domain/returnContext';
 import {GtdParaSettings} from '../../domain/settings';
 import {createDayPage, DayPageRef, findDayPage, openDayPage} from '../../storage/dayPage/dayNote';
+import {queueDayPageWrite} from '../../storage/dayPage/capture';
 import {writePrinted} from '../../storage/dayPage/refresh';
+import {clearDayPageNotice, getDayPageNotice, subscribeDayPageNotice} from '../../storage/dayPage/writeWindow';
 import {displayPath} from '../../supernote/devicePaths';
 import {getCurrentPageNum, getRememberedLaunchNotePath} from '../../supernote/hostContext';
 import {errorMessage} from '../../utils/errorMessage';
@@ -45,7 +47,8 @@ function isLaunchNote(ref: DayPageRef): boolean {
 
 async function printOnto(settings: GtdParaSettings, dayPage: DayPageSettings, ref: DayPageRef): Promise<void> {
   try {
-    await writePrinted(settings, dayPage, ref, {inOpenNote: isLaunchNote(ref)});
+    // On the capture queue, inside the page-write gate: never between a capture job's page calls.
+    await queueDayPageWrite('dayPage.print', () => writePrinted(settings, dayPage, ref, {inOpenNote: isLaunchNote(ref)}));
   } catch (e) {
     // The page still opens: the printed elements are a convenience, the next refresh writes them.
     logError('dayPage: printing failed', errorMessage(e));
@@ -60,6 +63,9 @@ export function useDayPage(date: string, settings: GtdParaSettings | null): DayP
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<StatusMessage | null>(null);
   useStatus('DayPage', message ? {...message, onDismiss: () => setMessage(null)} : null);
+  // The write window's notice (R17): an edit on the page Kept didn't take.
+  const notice = useSyncExternalStore(subscribeDayPageNotice, getDayPageNotice);
+  useStatus('DayPage.window', notice ? {kind: 'warning', text: notice, onDismiss: clearDayPageNotice} : null);
   const folder = settings ? dayPageOf(settings).folder : null;
 
   useEffect(() => {

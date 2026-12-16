@@ -21,7 +21,8 @@ or your project/area files are stored.
   meeting at that time. The box turns dark grey, then black - or light grey when almost nothing
   was read, and the line waits as a mark in Daily's Inbox tab. A dot in a black box (or right away,
   or when Kept opens) replaces the handwriting with a typed text box and ticks the box; an edit in
-  that text box goes back into the todo with the next dot. Off by default: Settings →
+  that text box goes back into the todo with the next dot or when Kept opens; changed in Kept as
+  well, Kept's version wins. Opening Kept over the day note retries lines that failed. Off by default: Settings →
   Features → Day page, with its folder, printed todos, colour feedback and Redraw template.
 
 ## [0.26.0] — 2026-12-16
