@@ -51,6 +51,7 @@ import java.util.zip.DeflaterOutputStream
  *   file is complete, so a failed rebuild keeps the old PDF.
  * - pdfInfo / renderPdfPage: groundwork for including existing PDFs (v2) -
  *   unused in v1 (spike decision: PDFs stay separate files).
+ * - renderDayTemplate: the day page's background PNG (DayTemplateRenderer.kt).
  * - fileInfo / imageInfo: small helpers (listFolderEntries hides .mark files;
  *   image pages need pixel dimensions).
  *
@@ -264,6 +265,28 @@ class PdfModule(private val reactContext: ReactApplicationContext) :
      *
      * Resolves {bytes, pages, totalMs, imageMs: [...], missingLayers: n}.
      */
+    /**
+     * Draws the day page template from `specJson` into `outPath` (DayTemplateRenderer,
+     * docs/dev/history/technical-design-day-page.md §3.3). Resolves the file's size in bytes.
+     */
+    @ReactMethod
+    fun renderDayTemplate(specJson: String?, outPath: String?, promise: Promise) {
+        PluginRuntimeGuard.trace("GtdParaPdf.renderDayTemplate")
+        Thread {
+            try {
+                val bytes = DayTemplateRenderer.render(
+                    JSONObject(specJson ?: "{}"),
+                    File(outPath!!),
+                    GtdParaFileModule.privateTmpDir(reactContext),
+                )
+                promise.resolve(bytes.toDouble())
+            } catch (e: Throwable) {
+                Log.e(TAG, "renderDayTemplate failed: ${e.message}", e)
+                promise.reject("E_TEMPLATE", e.message ?: "renderDayTemplate failed", e)
+            }
+        }.start()
+    }
+
     @ReactMethod
     fun buildPdf(jobId: String?, specJson: String?, outPath: String?, overwrite: Boolean, promise: Promise) {
         PluginRuntimeGuard.trace("GtdParaPdf.buildPdf")

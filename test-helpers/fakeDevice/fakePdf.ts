@@ -15,6 +15,8 @@ export interface FakePdfBuild {
 
 export class FakePdf {
   readonly builds: FakePdfBuild[] = [];
+  /** Day templates drawn: where, and the spec's version. */
+  readonly templates: Array<{outPath: string; version: number}> = [];
 
   constructor(private readonly fs: FakeFs) {}
 
@@ -44,6 +46,13 @@ export class FakePdf {
       return {bytes: specJson.length, pages, totalMs: 1, imageMs: [], missingLayers: 0};
     },
     cancelBuild: async () => true,
+    // The day template (DayTemplateRenderer.kt): a `.png` file holding the spec as JSON.
+    renderDayTemplate: async (specJson: string, outPath: string) => {
+      const spec = JSON.parse(specJson) as {version: number};
+      await this.fs.module.writeTextFile(outPath, `PNG-fake\n${specJson}`);
+      this.templates.push({outPath, version: spec.version});
+      return specJson.length;
+    },
     addListener: () => undefined,
     removeListeners: () => undefined,
   };
