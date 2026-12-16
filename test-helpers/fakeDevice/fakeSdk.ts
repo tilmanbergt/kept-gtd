@@ -6,11 +6,15 @@
  * titles and the elements the plugin wrote (textboxes, links, title
  * elements) - so moving or renaming it through the file system keeps it. The
  * device state the plugin asks about (the open note and page, the sidebar
- * buttons) lives here. Lasso, stroke recognition and PNG rendering are device
- * only: every call this fake doesn't know answers "not available" and is
- * recorded in `unsupported`, so a scenario that needs one fails visibly.
+ * buttons) lives here. The pen (`penUp`, pen-up and life events, stroke points
+ * and recognition) is in fakePen.ts; element changes (`modifyElements`,
+ * page-level calls on the open note, saves) are recorded in `modifications`
+ * and `saves`. Lasso and PNG rendering are device only: every call this fake
+ * doesn't know answers "not available" and is recorded in `unsupported`, so a
+ * scenario that needs one fails visibly.
  */
 import {FakeFs} from './fakeFs';
+import {boundsOf, EMR_MAX_X, EMR_MAX_Y, fakeAccessor, FakePen, PenStroke, StrokeData} from './fakePen';
 
 /** An element as the plugin builds it (supernote/fileSystem.ts's `Element`), plus a title element's `title`. */
 export interface FakeElement {
@@ -23,6 +27,11 @@ export interface FakeElement {
   textBox: {textContentFull: string | null} | null;
   link: {fullText: string} | null;
   title?: {controlTrailNums: number[]} | null;
+  /** A stroke's pen; a geometry's shape; the stroke's rect as the SDK reports it. */
+  thickness?: number;
+  stroke?: {penColor?: number; penType?: number} | null;
+  geometry?: {points?: Array<{x: number; y: number}>; penColor?: number; type?: string} | null;
+  recognizeResult?: {up_left_point_x: number; up_left_point_y: number; down_right_point_x: number; down_right_point_y: number} | null;
 }
 
 interface FakePage {
@@ -73,6 +82,14 @@ export class FakeSdk {
   /** SDK calls this fake doesn't model. */
   readonly unsupported: string[] = [];
   closed = 0;
+  /** The pen: pen-ups, life events, stroke points, recognition. */
+  readonly pen = new FakePen();
+  /** Every element change the plugin made: note, page, number and the pen it set. */
+  readonly modifications: Array<{path: string; page: number; num: number; penColor: number | null; thickness: number | null}> = [];
+  /** How often the plugin saved the open note. */
+  saves = 0;
+  /** When set, the next page-level or file-level modify fails with this error. */
+  failNextModify: string | null = null;
   private elementCount = 0;
   private buttonListener: ((event: {id: number}) => void) | null = null;
 
@@ -94,6 +111,93 @@ export class FakeSdk {
     if (!text) return null;
     const note = JSON.parse(text) as FakeNote;
     return {...note, pages: note.pages.map(blankPage)};
+  }
+
+  /**
+   * The user writes `strokes` on `page` of the open note: each lands on the page as an element
+   * with the next number and is announced to the pen-up listener, one call per stroke. Returns
+   * the strokes' numbers.
+   */
+  penUp(page: number, strokes: PenStroke[]): number[] {
+    const path = this.currentFile;
+    if (!path || !this.note(path)) throw new Error('fakeSdk: penUp needs an open note (currentFile)');
+    const numbers: number[] = [];
+    for (const stroke of strokes) {
+      this.elementCount += 1;
+      const uuid = `fake-stroke-${this.elementCount}`;
+      const type = stroke.type ?? 0;
+      const rect = boundsOf(stroke.points);
+      const recognizeResult =
+        type === 700
+          ? {up_left_point_x: 0, up_left_point_y: 0, down_right_point_x: 0, down_right_point_y: 0}
+          : {up_left_point_x: rect.left, up_left_point_y: rect.top, down_right_point_x: rect.right, down_right_point_y: rect.bottom};
+      const penColor = stroke.penColor ?? 0;
+      const thickness = stroke.thickness ?? 400;
+      let num = 0;
+      this.withNote(
+        path,
+        n =>
+          this.onPage(n, page, p => {
+            num = p.elements.length + 1;
+            p.elements.push({
+              uuid,
+              type,
+              pageNum: page,
+              layerNum: 0,
+              numInPage: num,
+              userData: null,
+              textBox: null,
+              link: null,
+              thickness,
+              stroke: {penColor, penType: 10},
+              geometry: type === 700 ? {points: stroke.points, type: 'GEO_polygon'} : null,
+              recognizeResult,
+            });
+          }),
+        true,
+      );
+      numbers.push(num);
+      this.pen.note(uuid, stroke);
+      this.pen.emitPenUp([
+        {uuid, numInPage: num, pageNum: page, type, layerNum: 0, recognizeResult, maxX: EMR_MAX_X, maxY: EMR_MAX_Y, thickness, status: 0, stroke: {penColor, penType: 10}},
+      ]);
+    }
+    return numbers;
+  }
+
+  /** The elements of a page of a note, as stored. */
+  pageElements(path: string, page: number): FakeElement[] {
+    return this.note(path)?.pages[page]?.elements ?? [];
+  }
+
+  private modify(path: string | null, page: number, elements: FakeElement[]): Response<boolean> {
+    if (!path) return fail('no file open');
+    if (this.failNextModify) {
+      const message = this.failNextModify;
+      this.failNextModify = null;
+      return {success: false, error: {code: 105, message}};
+    }
+    return this.withNote(
+      path,
+      n =>
+        this.onPage(n, page, p => {
+          for (const changed of elements) {
+            const index = p.elements.findIndex(el => el.numInPage === changed.numInPage);
+            if (index < 0) continue;
+            const clean = JSON.parse(JSON.stringify(changed)) as FakeElement;
+            p.elements[index] = {...p.elements[index], ...clean, numInPage: changed.numInPage};
+            const after = p.elements[index];
+            this.modifications.push({
+              path,
+              page,
+              num: changed.numInPage,
+              penColor: after.stroke?.penColor ?? after.geometry?.penColor ?? null,
+              thickness: after.thickness ?? null,
+            });
+          }
+        }),
+      true,
+    );
   }
 
   /** Presses one of the plugin's sidebar or toolbar buttons. */
@@ -157,6 +261,9 @@ export class FakeSdk {
       },
     },
     PluginManager: this.api('PluginManager', {
+      registerEventListener: (event: string, order: number, listener: {onMsg: (msg: unknown) => void}) =>
+        this.pen.registerEventListener(event, order, listener),
+      registerPluginLifeListener: (listener: {onMsg: (msg: unknown) => void}) => this.pen.registerPluginLifeListener(listener),
       registerButtonListener: (listener: {onButtonPress: (event: {id: number}) => void}) => {
         this.buttonListener = listener.onButtonPress;
         return {remove: () => (this.buttonListener = null)};
@@ -183,10 +290,31 @@ export class FakeSdk {
       getNoteSystemTemplates: async () => [{name: 'style_white', vUri: '', hUri: ''}],
       createElement: async (type: number) => {
         this.elementCount += 1;
-        const element: FakeElement = {uuid: `fake-element-${this.elementCount}`, type, pageNum: 0, layerNum: 0, numInPage: 0, userData: null, textBox: null, link: null};
+        const uuid = `fake-element-${this.elementCount}`;
+        const element: FakeElement = {uuid, type, pageNum: 0, layerNum: 0, numInPage: 0, userData: null, textBox: null, link: null};
+        if (type === 0) {
+          // A stroke built for recognition: its points and pressures are accessors, as on the device.
+          const stroke = {penColor: 0, penType: 10, points: fakeAccessor(this.pen.data, uuid, 'points'), pressures: fakeAccessor(this.pen.data, uuid, 'pressures')};
+          return ok({...element, stroke} as unknown as FakeElement);
+        }
         return ok(element);
       },
       recycleElement: () => undefined,
+      recognizeElements: async (elements: Array<{uuid: string}>) =>
+        this.pen.recognize(elements.map(el => this.pen.data.get(el.uuid) ?? ({points: [], pressures: []} as StrokeData))),
+      modifyPageElements: async (elements: FakeElement[], page: number) => this.modify(this.currentFile, page, elements),
+      insertPageElements: async (elements: FakeElement[], page: number) =>
+        this.currentFile
+          ? this.withNote(
+              this.currentFile,
+              n => this.onPage(n, page, p => (p.elements = renumber([...p.elements, ...elements.map(el => JSON.parse(JSON.stringify(el)) as FakeElement)]))),
+              true,
+            )
+          : fail('no file open'),
+      deletePageElements: async (nums: number[], page: number) =>
+        this.currentFile
+          ? this.withNote(this.currentFile, n => this.onPage(n, page, p => (p.elements = renumber(p.elements.filter(el => !nums.includes(el.numInPage))))), true)
+          : fail('no file open'),
     }),
     PluginFileAPI: this.api('PluginFileAPI', {
       createNote: async ({notePath, template, isPortrait}: {notePath: string; template: string; isPortrait?: boolean}) => {
@@ -234,8 +362,15 @@ export class FakeSdk {
         ),
       deleteElements: async (path: string, page: number, nums: number[]) =>
         this.withNote(path, n => this.onPage(n, page, p => (p.elements = renumber(p.elements.filter(el => !nums.includes(el.numInPage))))), true),
+      modifyElements: async (path: string, page: number, elements: FakeElement[]) => this.modify(path, page, elements),
     }),
-    PluginNoteAPI: this.api('PluginNoteAPI', {}),
+    PluginNoteAPI: this.api('PluginNoteAPI', {
+      saveCurrentNote: async () => {
+        if (!this.currentFile) return fail('no note open');
+        this.saves += 1;
+        return ok(true);
+      },
+    }),
     PluginDocAPI: this.api('PluginDocAPI', {}),
   };
 }
