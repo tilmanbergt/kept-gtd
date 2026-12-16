@@ -66,7 +66,7 @@ Kept shows what happened by the colour of the box (or gutter line) you drew - yo
 
 - *dark grey*: received, Kept is reading the line (a few seconds);
 - *black*: read and filed - the todo or meeting is in Kept's files;
-- *light grey*: Kept could read almost nothing (nothing, or under 3 characters for a line with more than 5 strokes). Nothing is filed and your writing stays. The line waits as a [mark](lasso.md#processing-marks) in [Daily](daily.md)'s Inbox tab, where you type what it says; or erase the box, write more clearly and draw it again.
+- *light grey*: Kept could read almost nothing (nothing, or under 3 characters for a line with more than 5 strokes). Nothing is filed and your writing stays. The line waits as a [mark](lasso.md#processing-marks) in [Daily](daily.md)'s Inbox tab: the marks screen shows your handwriting, you type what it says and save, and the box turns black (the next time Kept opens over the page, if it isn't open). **Discard** leaves the box light grey and your writing as a note. Or erase the box, write more clearly and draw it again: once that is read, the mark goes by itself. A day-page mark has no bookmark on the page.
 
 With **Colour feedback** off in [the settings](day-page.md#settings), Kept changes none of your strokes; it still files what it reads.
 

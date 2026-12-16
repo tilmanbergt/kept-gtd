@@ -73,8 +73,9 @@ jest.mock('../../src/storage/marks', () => ({
     mockCalls.push(`finish:${open.mark.id}:${change}`);
     // As the cache reload does: the finished mark's line is gone from the list.
     if (mockState.finishRemoves) mockState.marksInbox = mockState.marksInbox.filter(m => (m as {id: string}).id !== open.mark.id);
-    return {removed: true, iconOk: true, iconDetail: change};
+    return {removed: true, iconOk: true, iconDetail: change, day: null};
   },
+  dayMarkStrokes: async () => null,
   outcomeNeedsScreen: () => false,
   runPendingIconChanges: async () => undefined,
   setMarkOutcome: jest.fn(),

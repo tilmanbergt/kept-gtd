@@ -7,7 +7,6 @@ import {and, given, scenario, then, when} from '../../test-helpers/scenario/scen
 // The Page pill on Daily (docs/dev/history/technical-design-day-page.md §3.2, §3.3, §5.2, §7.1;
 // requirements R1, R2, R6, R14-R16).
 const DESIGN = 'technical-design-day-page.md';
-const HELP = 'day-page.md#the-page-pill';
 const ON = {modules: {closeOut: true, dayPage: true}};
 const DAYS = '/storage/emulated/0/Note/Days';
 const NOTE_2026 = `${DAYS}/Days 2026.note`;
@@ -33,7 +32,7 @@ scenario('Day page off: Daily shows no Page pill and writes nothing', {feature: 
   });
 });
 
-scenario('"+ Page" starts today\'s page in a new yearly note, with Kept\'s elements on it', {feature: 'Day page', design: DESIGN, help: HELP}, () => {
+scenario('"+ Page" starts today\'s page in a new yearly note, with Kept\'s elements on it', {feature: 'Day page', design: DESIGN, help: 'day-page.md#the-page-pill'}, () => {
   given('the Day page module is on and today has a meeting and a Next todo', tuesday);
   when('I open Daily and tap "+ Page"', async () => {
     await openApp({settings: ON});
@@ -58,7 +57,7 @@ scenario('"+ Page" starts today\'s page in a new yearly note, with Kept\'s eleme
   });
 });
 
-scenario('Pages of later and earlier days go into the note in date order', {feature: 'Day page', design: DESIGN, help: HELP}, () => {
+scenario('Pages of later and earlier days go into the note in date order', {feature: 'Day page', design: DESIGN, help: 'day-page.md#the-page'}, () => {
   given('the Day page module is on', tuesday);
   when('I start tomorrow\'s page first, then today\'s', async () => {
     await openApp({settings: ON});
@@ -74,7 +73,7 @@ scenario('Pages of later and earlier days go into the note in date order', {feat
   });
 });
 
-scenario('A new year starts a new yearly note', {feature: 'Day page', design: DESIGN, help: HELP}, () => {
+scenario('A new year starts a new yearly note', {feature: 'Day page', design: DESIGN, help: 'day-page.md#the-page'}, () => {
   given('it is 31 December and the Day page module is on', () => {
     fixedClock(new Date(2026, 11, 31, 9, 0));
     garden();
@@ -112,7 +111,7 @@ scenario('Opened from the day page, the pill leads back to it, and the page foll
   });
 });
 
-scenario('Opened from a PDF, "+ Page" explains why it can\'t create the note', {feature: 'Day page', design: DESIGN, help: HELP}, () => {
+scenario('Opened from a PDF, "+ Page" explains why it can\'t create the note', {feature: 'Day page', design: DESIGN, help: 'day-page.md#the-page-pill'}, () => {
   given('the Day page module is on and Kept is opened from a PDF', async () => {
     tuesday();
     await openApp({settings: ON, fromNote: '/storage/emulated/0/Document/Reading.pdf'});

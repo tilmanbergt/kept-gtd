@@ -86,7 +86,7 @@
       "sources": [
         "src/screens/CaptureScreen.tsx",
         "src/ui/capture/**",
-        "src/domain/{captureText,captureFileTo,marks}.ts",
+        "src/domain/{captureText,captureFileTo,marks,strokePicture}.ts",
         "src/storage/{marks,markStore,markData}.ts",
         "src/supernote/{lasso,lassoRead,strokeRecognition,markIcons,sdkElements}.ts",
         "src/ui/{MarksCard,MarkOutcomeScreen}.tsx",

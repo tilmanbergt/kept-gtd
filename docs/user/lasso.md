@@ -57,6 +57,8 @@ Open marks show as a card **n marks to process** under Quick Add:
 - **Open page** opens the note at the marked page.
 - **Discard…** removes a mark without creating anything.
 
+A line of the [day page](day-page.md#colours-of-the-box) that Kept couldn't read is a mark too. Its picture is drawn from your strokes, and it has no bookmark on the page: saved, its box on the page turns black; discarded, the box stays light grey.
+
 On a shorter screen (a turned device, a Nomad) the picture is lower, the tags start with the most recent eight and **More…**, and the right side scrolls where it is still too tall.
 
 When a mark is saved, its bookmark in the note becomes a check mark. When it is discarded, the bookmark is removed. In a PDF, or where the icon can't be changed safely, the icon stays as it is.

@@ -39,6 +39,7 @@ import {findEnclosingItem, ResolvedParaPaths} from '../domain/settings';
 import {getCachedData, rebuildCache, setCachedInbox} from '../storage/dataCache';
 import {addMeetingToDestination, addTaskToDestination, buildMeeting, buildTask} from '../storage/itemMutations';
 import {settleDayMark} from '../storage/dayPage/capture';
+import StrokePicture from '../ui/capture/StrokePicture';
 import {
   cleanMarkDataOrphans,
   createMarkFromLasso,
@@ -615,7 +616,11 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
                 </Text>
               ) : (
                 <View style={[styles.pictureBox, short && styles.pictureBoxShort, {borderColor: isDarkMode ? COLORS.borderDark : COLORS.textLight}]}>
-                  {pictureUri ? <Image source={{uri: pictureUri}} style={styles.picture} resizeMode="contain" /> : null}
+                  {selectedMark && selectedKey !== LASSO_KEY ? (
+                    <StrokePicture markId={selectedMark.mark.id} uri={pictureUri} style={styles.picture} />
+                  ) : pictureUri ? (
+                    <Image source={{uri: pictureUri}} style={styles.picture} resizeMode="contain" />
+                  ) : null}
                   {recognizing ? <Text style={styles.pictureNote}>recognizing…</Text> : null}
                 </View>
               )}

@@ -1,4 +1,5 @@
 jest.mock('react-native-svg', () => ({}));
+jest.mock('../../../src/ui/capture/StrokePicture', () => () => null);
 import {markMeta, markStatus} from '../../../src/ui/capture/MarksColumn';
 
 const open = {

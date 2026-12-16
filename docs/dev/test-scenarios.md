@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-320 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+324 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -672,7 +672,7 @@ Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `features.md#experimen
 - **When** I tap the pill again
 - **Then** it opens today's page
 
-Test: `__tests__/scenarios/dayPagePill.test.tsx`
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page-pill`
 
 ### Pages of later and earlier days go into the note in date order
 
@@ -680,7 +680,7 @@ Test: `__tests__/scenarios/dayPagePill.test.tsx`
 - **When** I start tomorrow's page first, then today's
 - **Then** today's page comes before tomorrow's
 
-Test: `__tests__/scenarios/dayPagePill.test.tsx`
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page`
 
 ### A new year starts a new yearly note
 
@@ -688,7 +688,7 @@ Test: `__tests__/scenarios/dayPagePill.test.tsx`
 - **When** I start tomorrow's page
 - **Then** it is the first page of Days 2027
 
-Test: `__tests__/scenarios/dayPagePill.test.tsx`
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page`
 
 ### Opened from the day page, the pill leads back to it, and the page follows a moved meeting
 
@@ -705,7 +705,7 @@ Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#back-to-t
 - **When** I tap "+ Page"
 - **Then** the status line says so and no note is created
 
-Test: `__tests__/scenarios/dayPagePill.test.tsx`
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page-pill`
 
 ### A dot in a black box replaces the handwriting with a text box and a tick
 
@@ -747,6 +747,33 @@ Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replac
 - **Then** the todo keeps Kept's text
 
 Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### A day-page mark shows its handwriting, typed and saved it is filed and its box turns black
+
+- **Given** a light-grey row waits as a mark
+- **When** I open the mark from Daily's Inbox tab
+- **Then** its handwriting is drawn from its strokes
+- **When** I type "Order seeds" and save
+- **Then** the Inbox has the todo and the mark is gone
+- **And** the box on the page is black
+
+Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### A discarded day-page mark leaves the box light grey and the handwriting as it is
+
+- **Given** a light-grey row waits as a mark
+- **When** I open the mark and discard it
+- **Then** the mark is gone, nothing is filed, the box stays light grey
+
+Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### Writing the row more clearly and boxing it again closes its mark
+
+- **Given** a light-grey row waits as a mark
+- **When** I write it again and draw a new box
+- **Then** the todo is filed and the mark is gone
+
+Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colours-of-the-box`
 
 ### Day page off: Features shows only its switch, and nothing is drawn
 
@@ -868,6 +895,14 @@ Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#settin
 - **Then** Kept is not listening and the Inbox is unchanged
 
 Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `features.md#experimental`
+
+### A todo from the day page opens its page from its card
+
+- **Given** "Buy bulbs #GA" was filed to Garden from today's page
+- **When** I open its card in Garden and tap where it comes from
+- **Then** the day note opens at that page
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
 
 ## Engage
 

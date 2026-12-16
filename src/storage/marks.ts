@@ -396,6 +396,12 @@ export async function closeMarkQuietly(id: string): Promise<void> {
   log('marks: closed', id, `removed=${removed}`);
 }
 
+/** A day-page mark's strokes, for its picture (it has no PNG); null for any other mark. */
+export async function dayMarkStrokes(id: string): Promise<StoredStroke[] | null> {
+  const data = await readMarkData(id);
+  return data?.source?.kind === 'day' ? data.strokes : null;
+}
+
 /** Retries queued icon changes for the note open right now (only that note can be changed safely). Never throws. */
 export async function runPendingIconChanges(currentPath: string | null): Promise<void> {
   if (!currentPath) return;

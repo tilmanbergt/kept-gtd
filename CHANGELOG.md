@@ -19,7 +19,8 @@ or your project/area files are stored.
   margin: Kept reads it in the background and files it (to the Project or Area its abbreviation
   names, else the Inbox) with the day page as its source; a gutter line beside the hours makes a
   meeting at that time. The box turns dark grey, then black - or light grey when almost nothing
-  was read, and the line waits as a mark in Daily's Inbox tab. A dot in a black box (or right away,
+  was read, and the line waits as a mark in Daily's Inbox tab, drawn from its strokes; saved
+  there, the box turns black. A dot in a black box (or right away,
   or when Kept opens) replaces the handwriting with a typed text box and ticks the box; an edit in
   that text box goes back into the todo with the next dot or when Kept opens; changed in Kept as
   well, Kept's version wins. Opening Kept over the day note retries lines that failed. Off by default: Settings →

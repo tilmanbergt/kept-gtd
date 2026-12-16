@@ -358,4 +358,38 @@ Stage B (B1-B4):
   `domain/writing/tagCheck.ts` - the same findings Quick Add applies visibly.
 - **Restyle** reads the page's elements, changes the stroke's pen colour, modifies page-level and
   saves, inside the page-write gate; `colourFeedback: false` skips every restyle.
-- **`closeMark`, `replace` and `readBack`** effects are logged and left for stage C.
+- **`closeMark`, `replace` and `readBack`** effects are carried out from stage C on (below).
+
+Stage C (C1-C3):
+
+- **Replacement** (§5.1) deletes the row's ink and the dot by place (`pageEdits.replaceStrokes`:
+  save, delete page-level, insert, save) and inserts an editable text box (`kept:day:row:<id>`,
+  font 30; a meeting's text starts with its times) and, for a todo, a tick polygon from
+  `checkPolygon` over the box (`kept:day:tick:<id>`). Text boxes are rewritten by their exact
+  marker: one row's id can start another's (`…-l1`, `…-l12`).
+- **A re-commit or a page edit updates the item where it is** (`mutateEntry*`, as §3.2 says). An
+  abbreviation added later does not move the item to that Project or Area; the abbreviation of
+  the item's own place is still left out.
+- **Kept wins (R17).** An edit is taken while the item still reads as Kept wrote it. Otherwise
+  the write window looks up Kept's version - a todo by its day source among the todos no other
+  row of that day holds, a meeting by its day and start - and writes it into the box; when that
+  isn't exactly one, the box is left and only the status line speaks.
+- **Write window** (§5.2) runs on the capture's host queue (never between a capture job's page
+  calls) and goes through all rows of the open day note; reading text boxes back is today's page
+  only. A row cut off during recognition runs again only while its ink is still in memory (same
+  process); otherwise it fails with "ink not known any more" and is committed again by a new box.
+  The Page pill's printing also runs on that queue, inside the gate. Rows are keyed by the
+  normalised note path.
+- **Day-page marks (§6.2).** `finishMark` reads the mark's `source`: a day mark changes no icon and
+  returns its row (`FinishResult.day`), which the marks screen hands to `settleDayMark`. Save sets
+  the row to recognised with the saved text (`onCaptureSaved` now passes it; split rows are joined
+  with "; ") and keeps the item it had - the marks screen may have filed it anywhere, so a later
+  re-commit of that row files a new item. The box turns black at once when the day note is open,
+  else in the write window (`pendingColour`). A re-commit that files closes the mark
+  (`closeMarkQuietly`: line and data, no icon).
+- **StrokePicture** draws a day mark's strokes as SVG paths (`domain/strokePicture.ts`) in the marks
+  column and the capture panel; a lasso mark keeps its PNG.
+- **Files.** The only format addition is `[source:: <note>@<date>]` on a todo; a key without
+  `@date` behaves as before. Checked: no CHANGELOG Upgrade note is needed - an older Kept reads the
+  key as a note that doesn't resolve and shows it as an unresolved source; nothing else changes in
+  data files. Private files: `day-page/record-<year>.json`, and `source` in a mark's data.

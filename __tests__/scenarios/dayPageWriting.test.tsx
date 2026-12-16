@@ -144,3 +144,21 @@ scenario('Day page off: no pen-up listener, nothing filed', {feature: 'Day page'
     expect(device().sdk.modifications).toEqual([]);
   });
 });
+
+scenario('A todo from the day page opens its page from its card', {feature: 'Day page', design: DESIGN, help: 'day-page.md#writing-a-todo'}, () => {
+  given('"Buy bulbs #GA" was filed to Garden from today\'s page', async () => {
+    await onTodaysPage();
+    await write(0, rowStrokes(2, ['Buy', 'bulbs', '#GA']));
+    await write(0, [boxStroke(2)]);
+  });
+  when('I open its card in Garden and tap where it comes from', async () => {
+    await reopenApp();
+    await tapTab('Areas');
+    await tap(/^Garden/);
+    await tap(/^Buy bulbs/);
+    await tap(/from 15\.12\. page/);
+  });
+  then('the day note opens at that page', () => {
+    expect(device().sdk.opened[device().sdk.opened.length - 1]).toEqual({path: DAYS_NOTE, page: 0});
+  });
+});
