@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-295 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+297 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -652,6 +652,31 @@ Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#what-appears
 - **Then** Garden's area.txt has it done with today's completion date
 
 Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#schedule-and-cards`
+
+## Day page
+
+### Day page off: Features shows only its switch, and nothing is drawn
+
+- **Given** Kept is open with the Day page module off (the default)
+- **When** I open Settings → Features
+- **Then** the switch is there, its settings are not, and no template was drawn
+
+Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
+
+### Day page on: its settings show and are stored, Redraw template draws the template
+
+- **Given** Settings → Features is open
+- **When** I switch Day page on
+- **Then** the module is stored on and its settings show
+- **When** I choose "Immediately", 3 printed todos and switch colour feedback off
+- **Then** each choice is stored
+- **When** I type a folder outside Note and save
+- **Then** it is refused and the folder stays
+- **When** I tap Redraw template
+- **Then** the template is drawn into MyStyle/kept-gtd and the status line names it
+- **And** switching it off hides the settings again
+
+Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
 
 ## Engage
 

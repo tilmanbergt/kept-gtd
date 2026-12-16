@@ -60,7 +60,7 @@ export function summarizeSettings(s: GtdParaSettings): string[] {
     `settings: profile ${s.activeProfileId} · folders ${customFolders ? 'custom' : 'default'} · fresh start ${s.freshStart ? 'yes' : 'no'} · engage current todo ${s.engageCurrent ? 'yes' : 'no'}`,
     `          calendar ${s.googleCalendarIcsUrl.trim() ? 'configured' : 'not configured'}, ${onOff(f.googleCalendar)}` +
       ` · gmail ${s.gmailEmail.trim() ? 'configured' : 'not configured'}, ${onOff(f.gmail)}` +
-      ` · modules: closeOut ${onOff(f.closeOut)}` +
+      ` · modules: closeOut ${onOff(f.closeOut)}, dayPage ${onOff(f.dayPage)}` +
       ` · contexts ${(s.contexts ?? []).length} (only inside ${(s.contexts ?? []).filter(c => c.onlyInPlaces).length}), active ${s.activeContextId ? 'yes' : 'no'}`,
     `          keepTabs ${onOff(s.keepTabsAlive)} · perfTracing ${onOff(s.perfTracing)} · debugLogging ${onOff(s.debugLogging)}` +
       ` · reviewSteps recorded ${Object.keys(s.reviewSteps ?? {}).length} · setup assistant ${s.setupAssistant} · updateCheck ${s.updateCheck ?? 'manual'}`,

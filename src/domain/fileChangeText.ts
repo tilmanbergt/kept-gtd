@@ -268,3 +268,15 @@ export function newProjectText(name: string, abbrev: string | null, path: string
   const folder = path.split('/').filter(Boolean).slice(-2).join('/');
   return `New project ${name}${abbrev ? ` #${abbrev}` : ''} in ${folder}`;
 }
+
+/** After the day template was drawn (docs/dev/history/technical-design-day-page.md §3.2). */
+export function dayTemplateDrawnText(fileName: string, folderDisplay: string): string {
+  return `Drew the day page template ${fileName} in ${folderDisplay}.`;
+}
+
+/** After "+ Page" made a day page; names the yearly note when it was created too (§3.2, R6). */
+export function dayPageCreatedText(dateLabel: string, noteName: string, folderDisplay: string, createdNote: boolean): string {
+  return createdNote
+    ? `Created ${noteName} in ${folderDisplay} with the page for ${dateLabel}.`
+    : `Added the page for ${dateLabel} to ${noteName}.`;
+}

@@ -15,7 +15,7 @@ function doneWebsite(): void {
 scenario('Close-out off: a Done project archives directly from its page', {feature: 'Settings', design: DESIGN, help: 'features.md#project-close-out'}, () => {
   given('Project close-out is switched off and project "Website" is Done', doneWebsite);
   when('I open Website on Current', async () => {
-    await openApp({settings: {modules: {closeOut: false}}});
+    await openApp({settings: {modules: {closeOut: false, dayPage: false}}});
     await tapTab('Projects');
     await tap(/^Website/);
   });
@@ -39,7 +39,7 @@ scenario('Close-out off: a Done project archives directly from its page', {featu
 scenario('Close-out off: Review\'s Done step archives directly', {feature: 'Settings', design: DESIGN, help: 'features.md#project-close-out'}, () => {
   given('Project close-out is switched off and project "Website" is Done', doneWebsite);
   when('I open Review → Done awaiting review and pick Website', async () => {
-    await openApp({settings: {modules: {closeOut: false}}});
+    await openApp({settings: {modules: {closeOut: false, dayPage: false}}});
     await tapTab('Review');
     await tap(/^Done awaiting review/);
     await tap(/^Website/);

@@ -1,0 +1,112 @@
+/**
+ * The yearly day note and its pages (docs/dev/history/technical-design-day-page.md §3.2, R1, R2,
+ * R6, D6): `<folder>/Days <year>.note`, one page per day found by its keyword `<date> day`, never
+ * by number (pages move). "+ Page" creates the page with the day template, in date order
+ * (`insertItemPage`), and has Kept's printed elements written onto it (`refresh.ts`). A new year
+ * starts a new note; the note's own first page becomes that year's first day page.
+ *
+ * Which page holds which day is read from the note's keywords once per note and session, and
+ * read again when a day isn't found (the user may have moved or added pages).
+ */
+import {dateOfDayKeyword, dayKeyword, dayNoteName, yearOf} from '../../domain/dayPage/pageRef';
+import {dayFolderPath, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
+import {INTERNAL_STORAGE} from '../../supernote/devicePaths';
+import {ensureFolderExists, fileExists, openPath} from '../../supernote/fileSystem';
+import {createNote, getKeyWords, getNoteTotalPageNum, insertKeyWord} from '../../supernote/noteFileApi';
+import {log} from '../../utils/log';
+import {insertItemPage, readAllKeywords} from '../sharedNotePages';
+import {ensureTemplate} from './template';
+
+/** The yearly note's absolute path. */
+export function dayNotePath(dayPage: Pick<DayPageSettings, 'folder'>, year: number): string {
+  return `${dayFolderPath(dayPage, INTERNAL_STORAGE)}/${dayNoteName(year)}.note`;
+}
+
+/** Per note path: date → page, as last read. */
+const pagesByNote = new Map<string, Map<string, number>>();
+
+/** Forgets what was read (tests, Settings → folder changed). */
+export function forgetDayPages(): void {
+  pagesByNote.clear();
+}
+
+async function readDayPages(path: string): Promise<Map<string, number>> {
+  const {keywords} = await readAllKeywords(path);
+  const map = new Map<string, number>();
+  for (const {page, keyword} of keywords) {
+    const date = dateOfDayKeyword(keyword);
+    if (date && !map.has(date)) {map.set(date, page);}
+  }
+  pagesByNote.set(path, map);
+  return map;
+}
+
+/** The date → page map of a day note (read once per session, or again with `fresh`). */
+export async function dayPagesOf(path: string, fresh = false): Promise<Map<string, number>> {
+  const known = pagesByNote.get(path);
+  return known && !fresh ? known : readDayPages(path);
+}
+
+export interface DayPageRef {
+  path: string;
+  page: number;
+  date: string;
+}
+
+/** The page of `date`, or null when its note or page doesn't exist. */
+export async function findDayPage(dayPage: Pick<DayPageSettings, 'folder'>, date: string): Promise<DayPageRef | null> {
+  const path = dayNotePath(dayPage, yearOf(date));
+  if (!(await fileExists(path))) {return null;}
+  const known = (await dayPagesOf(path)).get(date);
+  if (known !== undefined) {
+    // A page may have moved: check its keyword before trusting the number.
+    const onPage = await getKeyWords(path, [known]);
+    if (onPage.some(k => dateOfDayKeyword(k.keyword) === date)) {return {path, page: known, date};}
+  }
+  const page = (await dayPagesOf(path, true)).get(date);
+  return page === undefined ? null : {path, page, date};
+}
+
+/** The date a page of a day note stands for, or null (a page without a day keyword). */
+export async function dateOfDayPage(path: string, page: number): Promise<string | null> {
+  for (const fresh of [false, true]) {
+    for (const [date, p] of await dayPagesOf(path, fresh)) {
+      if (p === page) {return date;}
+    }
+  }
+  return null;
+}
+
+/**
+ * Creates the page of `date` (and its yearly note and the template when missing) and returns
+ * where it is. The caller writes Kept's elements onto it (`refresh.ts`). Creating a note needs
+ * Kept to have been opened from a note (supernote-host-facts.md §2).
+ */
+export async function createDayPage(dayPage: Pick<DayPageSettings, 'folder'>, date: string): Promise<{ref: DayPageRef; createdNote: boolean}> {
+  const {path: template} = await ensureTemplate();
+  const path = dayNotePath(dayPage, yearOf(date));
+  const keyword = dayKeyword(date);
+  let page: number;
+  let createdNote = false;
+  if (!(await fileExists(path))) {
+    await ensureFolderExists(path.slice(0, path.lastIndexOf('/')));
+    await createNote(path, template, true);
+    createdNote = true;
+    page = 0;
+    await insertKeyWord(path, page, keyword);
+  } else if ((await getNoteTotalPageNum(path)) === 1 && (await readAllKeywords(path)).keywords.length === 0) {
+    // A note made but left without its first day (an insert that failed halfway): use that page.
+    page = 0;
+    await insertKeyWord(path, page, keyword);
+  } else {
+    page = await insertItemPage(path, keyword, template, date);
+  }
+  await readDayPages(path);
+  log('dayPage: page created', `page=${page}`, `newNote=${createdNote}`);
+  return {ref: {path, page, date}, createdNote};
+}
+
+/** Opens a day page in NOTE. */
+export async function openDayPage(ref: DayPageRef): Promise<void> {
+  await openPath(ref.path, ref.page);
+}

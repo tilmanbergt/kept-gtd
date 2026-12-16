@@ -2,7 +2,8 @@
  * Settings → Features (docs/dev/history/technical-design-daily-slim.md §3.6,
  * docs/dev/history/technical-design-settings-tabs.md T4): left, the module switch (Project
  * close-out) and the Experimental switches, each stored at once; right, the Google Calendar and
- * Gmail fields while their switch is on, each block with its own Save. Settings.tsx owns values
+ * Gmail fields while their switch is on, each block with its own Save, and the Day page's
+ * settings (DayPageSection) while it is on. Settings.tsx owns values
  * and handlers.
  */
 import React from 'react';
@@ -10,11 +11,17 @@ import {StyleSheet, Text, View} from 'react-native';
 import {FONT, SPACING} from '../../ui/theme';
 import {CalendarFields, GmailFields} from './DraftTabs';
 import SettingSwitch from './SettingSwitch';
+import DayPageSection from './DayPageSection';
+import {DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import ScrollColumn from './ScrollColumn';
 import {SettingsDraft} from './useSettingsDraft';
 
 interface Props {
   closeOut: boolean;
+  dayPageOn: boolean;
+  dayPage: DayPageSettings;
+  onToggleDayPage: () => void;
+  onChangeDayPage: (next: DayPageSettings) => Promise<void>;
   experimentalGoogleCalendar: boolean;
   experimentalGmail: boolean;
   notebookContentsEnabled: boolean;
@@ -61,6 +68,13 @@ export default function FeaturesTab(p: Props): React.JSX.Element {
           textColor={textColor}
         />
         <SettingSwitch
+          label="Day page"
+          on={p.dayPageOn}
+          onPress={p.onToggleDayPage}
+          hint="A page per day in a yearly note: today's meetings in their hours, and todos you write by hand and mark with a box, filed by Kept."
+          textColor={textColor}
+        />
+        <SettingSwitch
           label="Notebook contents"
           on={p.notebookContentsEnabled}
           onPress={p.onToggleNotebookContents}
@@ -82,8 +96,20 @@ export default function FeaturesTab(p: Props): React.JSX.Element {
             <GmailFields draft={p.draft} textColor={textColor} borderColor={borderColor} placeholderColor={p.placeholderColor} />
           </>
         )}
-        {!p.experimentalGoogleCalendar && !p.experimentalGmail && (
-          <Text style={[styles.intro, {color: textColor}]}>Switch on Google Calendar or Gmail to set up its link or account here.</Text>
+        {p.dayPageOn && (
+          <>
+            <Text style={[styles.heading, {color: textColor}]}>Day page</Text>
+            <DayPageSection
+              dayPage={p.dayPage}
+              onChange={p.onChangeDayPage}
+              textColor={textColor}
+              borderColor={borderColor}
+              placeholderColor={p.placeholderColor}
+            />
+          </>
+        )}
+        {!p.experimentalGoogleCalendar && !p.experimentalGmail && !p.dayPageOn && (
+          <Text style={[styles.intro, {color: textColor}]}>Switch on Google Calendar, Gmail or Day page to set it up here.</Text>
         )}
       </ScrollColumn>
     </View>

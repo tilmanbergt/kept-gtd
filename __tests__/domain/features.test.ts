@@ -12,25 +12,27 @@ const base = {
 
 describe('featuresOf', () => {
   it('is all off without settings, close-out on', () => {
-    expect(featuresOf(null)).toEqual({googleCalendar: false, gmail: false, closeOut: true});
+    expect(featuresOf(null)).toEqual({googleCalendar: false, gmail: false, closeOut: true, dayPage: false});
   });
   it('reads the flags', () => {
-    expect(featuresOf({...base, experimentalGmail: true})).toEqual({googleCalendar: false, gmail: true, closeOut: true});
+    expect(featuresOf({...base, experimentalGmail: true})).toEqual({googleCalendar: false, gmail: true, closeOut: true, dayPage: false});
   });
   it('reads close-out from the modules map', () => {
     expect(featuresOf({...base, modules: {closeOut: false}}).closeOut).toBe(false);
+    expect(featuresOf({...base, modules: {dayPage: true}}).dayPage).toBe(true);
   });
 });
 
 describe('modulesOf', () => {
   it('fills a missing map from the defaults (stored settings from before modules existed)', () => {
-    expect(modulesOf({})).toEqual({closeOut: true});
-    expect(modulesOf(null)).toEqual({closeOut: true});
+    expect(modulesOf({})).toEqual({closeOut: true, dayPage: false});
+    expect(modulesOf(null)).toEqual({closeOut: true, dayPage: false});
   });
   it('fills a partial or malformed map key by key', () => {
-    expect(modulesOf({modules: {}})).toEqual({closeOut: true});
-    expect(modulesOf({modules: {closeOut: 'no' as unknown as boolean}})).toEqual({closeOut: true});
-    expect(modulesOf({modules: {closeOut: false, later: true} as unknown as {closeOut: boolean}})).toEqual({closeOut: false});
+    expect(modulesOf({modules: {}})).toEqual({closeOut: true, dayPage: false});
+    expect(modulesOf({modules: {closeOut: 'no' as unknown as boolean}})).toEqual({closeOut: true, dayPage: false});
+    expect(modulesOf({modules: {closeOut: false, later: true} as unknown as {closeOut: boolean}})).toEqual({closeOut: false, dayPage: false});
+    expect(modulesOf({modules: {dayPage: true}}).dayPage).toBe(true);
   });
 });
 

@@ -1,7 +1,8 @@
 /**
  * Feature switches (Settings → Features, docs/dev/history/technical-design-daily-slim.md
  * §3.6, docs/dev/history/technical-design-about-debug-experimental.md §3.1-3.2).
- * Project close-out is a module (`settings.modules`, on by default); Google
+ * Project close-out (on by default) and the day page (off, experimental) are modules
+ * (`settings.modules`); Google
  * Calendar and Gmail depend on external services and are shown only when
  * switched on under Experimental. Switching one off hides its entry points;
  * its configuration and data stay stored.
@@ -15,14 +16,17 @@ export interface Features {
   gmail: boolean;
   /** Project close-out (checklist, outcomes, archive PDF); off archives Done projects directly. */
   closeOut: boolean;
+  /** The day page (docs/dev/history/technical-design-day-page.md): experimental, off by default. */
+  dayPage: boolean;
 }
 
 /** The module switches stored in `settings.modules`; a missing key reads as its default. */
 export interface Modules {
   closeOut: boolean;
+  dayPage: boolean;
 }
 
-export const DEFAULT_MODULES: Modules = {closeOut: true};
+export const DEFAULT_MODULES: Modules = {closeOut: true, dayPage: false};
 
 /** What screens see before settings have loaded: integrations hidden, modules at their defaults. */
 export const NO_FEATURES: Features = {googleCalendar: false, gmail: false, ...DEFAULT_MODULES};
@@ -36,7 +40,10 @@ interface FeatureFlagFields {
 /** The modules map with every missing or malformed key filled from DEFAULT_MODULES (a partial map, e.g. from a later version, also works). */
 export function modulesOf(settings: Pick<FeatureFlagFields, 'modules'> | null | undefined): Modules {
   const stored = settings?.modules && typeof settings.modules === 'object' ? settings.modules : {};
-  return {closeOut: typeof stored.closeOut === 'boolean' ? stored.closeOut : DEFAULT_MODULES.closeOut};
+  return {
+    closeOut: typeof stored.closeOut === 'boolean' ? stored.closeOut : DEFAULT_MODULES.closeOut,
+    dayPage: typeof stored.dayPage === 'boolean' ? stored.dayPage : DEFAULT_MODULES.dayPage,
+  };
 }
 
 export function featuresOf(settings: FeatureFlagFields | null | undefined): Features {

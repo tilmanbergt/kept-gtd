@@ -68,30 +68,58 @@ export async function saveNote(): Promise<boolean> {
 
 /**
  * Deletes every element on `page` that `isOurs` claims, and titles that cover only those
- * (`staleManagedNums`). Returns how many elements the page had and how many were deleted.
+ * (`staleManagedNums`). In the open note page-level, elsewhere file-level. Returns how many
+ * elements the page had and how many were deleted.
  */
 export async function deleteManaged(
   path: string,
   page: number,
   isOurs: (userData: string | null | undefined) => boolean,
+  inOpenNote = false,
 ): Promise<{total: number; deleted: number}> {
   const existing = await getElements(page, path);
   const stale = staleManagedNums(existing, isOurs);
   if (stale.length > 0) {
-    await deleteElements(path, page, stale);
+    if (inOpenNote) {
+      await pageLevel('deletePageElements', () => PluginCommAPI.deletePageElements(stale, page, null));
+    } else {
+      await deleteElements(path, page, stale);
+    }
   }
   return {total: existing.length, deleted: stale.length};
 }
 
+async function pageLevel(name: string, call: () => Promise<unknown>): Promise<void> {
+  const {error} = await retryOnBusy(async () => {
+    const res = (await call()) as SdkResponse<unknown>;
+    return res?.success && res.result !== false ? null : `${name}: ${errText(res, 'failed')}`;
+  });
+  if (error) {throw new Error(error);}
+}
+
 /**
  * Replaces the elements under the marker `prefix` on `page` by `elements`, inserted in one call so
- * a failure can't leave half a set. The user's own elements stay.
+ * a failure can't leave half a set. The user's own elements stay. In the note open in the host
+ * (`inOpenNote`) page-level calls between two saves: without the save before, NOTE sometimes
+ * didn't draw inserted elements (Manuscript's device finding, supernote-host-facts.md).
  */
-export async function replaceManaged(path: string, page: number, prefix: string, elements: Element[]): Promise<{deleted: number; inserted: number}> {
-  const {deleted} = await deleteManaged(path, page, userData => isManaged(userData, prefix));
+export async function replaceManaged(
+  path: string,
+  page: number,
+  prefix: string,
+  elements: Element[],
+  inOpenNote = false,
+): Promise<{deleted: number; inserted: number}> {
+  if (inOpenNote) {await saveNote();}
+  const {deleted} = await deleteManaged(path, page, userData => isManaged(userData, prefix), inOpenNote);
   if (elements.length > 0) {
-    await insertElements(path, page, elements);
+    if (inOpenNote) {
+      await pageLevel('insertPageElements', () => PluginCommAPI.insertPageElements(elements, page, null));
+    } else {
+      await insertElements(path, page, elements);
+    }
   }
-  log('pageEdits: replaced', `page=${page}`, `deleted=${deleted}`, `inserted=${elements.length}`);
+  if (inOpenNote) {await saveNote();}
+  log('pageEdits: replaced', `page=${page}`, `deleted=${deleted}`, `inserted=${elements.length}`, inOpenNote ? 'open note' : 'file');
   return {deleted, inserted: elements.length};
 }
