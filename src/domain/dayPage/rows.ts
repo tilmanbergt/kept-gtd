@@ -1,0 +1,131 @@
+/**
+ * The commit state machine of a day-page row (docs/dev/history/technical-design-day-page.md §3.1,
+ * §4, §5.1; requirements R7-R10b, R13, R17, R18). Pure: each event returns the row's next state
+ * and the effects to perform, so storage/dayPage/capture.ts only executes them.
+ *
+ *   waiting ──ink + dot──▶ received
+ *   received ──read──▶ recognised (filed, box black)  │  tooLittle (box light grey, a mark)
+ *   recognised ──dot──▶ replaced (ink → typed text box with a tick)
+ *   replaced ──dot──▶ replaced (the text box is read back into the item)
+ *   any ──new box in the same row──▶ received (re-commit: the row's item is updated, R10b)
+ *   received ──error──▶ failed (rerun by the write window)
+ *
+ * A row is a todo (a writing line, committed by a box) or a meeting (a stretch of the schedule,
+ * committed by a gutter line). A box drawn on an empty line waits: a dot in it commits once
+ * something is written.
+ */
+import type {FeedbackColour} from './ink';
+import type {ReplaceMode} from './dayPageSettings';
+
+export type RowKind = 'todo' | 'meeting';
+export type RowStateName = 'waiting' | 'received' | 'recognised' | 'tooLittle' | 'replaced' | 'failed';
+
+/** Where the row's item lives once filed: the data file and the line's own id within it. */
+export interface ItemRef {
+  path: string;
+  kind: 'task' | 'meeting';
+  /** The line as written, to find it again (with its text, as `mutateEntry*` does). */
+  line: string;
+}
+
+export interface Row {
+  id: string;
+  kind: RowKind;
+  notePath: string;
+  page: number;
+  date: string;
+  /** Todo: the writing line (0-based). */
+  line: number | null;
+  /** Meeting: the snapped times of its gutter line. */
+  start: string | null;
+  end: string | null;
+  state: RowStateName;
+  /** The commit stroke (box or gutter line) and its place, to restyle and to match a re-commit. */
+  commitNum: number;
+  /** Stroke numbers of the row's ink at the last commit. */
+  inkNums: number[];
+  text: string | null;
+  item: ItemRef | null;
+  markId: string | null;
+  error: string | null;
+}
+
+export type Effect =
+  | {kind: 'restyle'; num: number; colour: FeedbackColour}
+  | {kind: 'recognise'}
+  | {kind: 'file'; text: string; update: ItemRef | null}
+  | {kind: 'mark'}
+  | {kind: 'closeMark'; markId: string}
+  | {kind: 'replace'}
+  | {kind: 'readBack'};
+
+export interface Step {
+  row: Row;
+  effects: Effect[];
+}
+
+/** The row id: a todo by its line, a meeting by its start, both on their page. */
+export function rowId(kind: RowKind, page: number, place: number | string): string {
+  return `${kind === 'todo' ? 'l' : 's'}${page}-${place}`;
+}
+
+/** A commit stroke landed: a new row, or a re-commit of `existing` (R10b). `hasInk`: the row has strokes. */
+export function onCommit(existing: Row | null, fresh: Omit<Row, 'state' | 'text' | 'item' | 'markId' | 'error' | 'inkNums'>, hasInk: boolean): Step {
+  const base: Row = existing
+    ? {...existing, commitNum: fresh.commitNum, start: fresh.start ?? existing.start, end: fresh.end ?? existing.end, error: null}
+    : {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null};
+  if (!hasInk) {return {row: {...base, state: 'waiting'}, effects: []};}
+  return {row: {...base, state: 'received'}, effects: [{kind: 'restyle', num: base.commitNum, colour: 'darkGrey'}, {kind: 'recognise'}]};
+}
+
+/** Recognition finished: file it (or update the row's item), or keep it as a mark when almost nothing was read. */
+export function onRecognised(row: Row, read: {text: string; inkNums: number[]; tooLittle: boolean}): Step {
+  if (read.tooLittle) {
+    const effects: Effect[] = [{kind: 'restyle', num: row.commitNum, colour: 'lightGrey'}];
+    if (!row.markId) {effects.push({kind: 'mark'});}
+    return {row: {...row, state: 'tooLittle', inkNums: read.inkNums, text: null}, effects};
+  }
+  return {row: {...row, state: 'received', inkNums: read.inkNums, text: read.text}, effects: [{kind: 'file', text: read.text, update: row.item}]};
+}
+
+/** The item is in its file: the box turns black; a mark of this row is done; "immediately" replaces at once. */
+export function onFiled(row: Row, item: ItemRef, mode: ReplaceMode): Step {
+  const effects: Effect[] = [{kind: 'restyle', num: row.commitNum, colour: 'black'}];
+  if (row.markId) {effects.push({kind: 'closeMark', markId: row.markId});}
+  if (mode === 'immediate') {effects.push({kind: 'replace'});}
+  return {row: {...row, state: 'recognised', item, markId: null}, effects};
+}
+
+/** A dot in the row's box (or at the end of its gutter line), R9 / R9a. */
+export function onDot(row: Row, mode: ReplaceMode, hasInk: boolean): Step {
+  switch (row.state) {
+    case 'waiting':
+      return hasInk ? {row: {...row, state: 'received'}, effects: [{kind: 'restyle', num: row.commitNum, colour: 'darkGrey'}, {kind: 'recognise'}]} : {row, effects: []};
+    case 'recognised':
+      return mode === 'onOpen' ? {row, effects: []} : {row, effects: [{kind: 'replace'}]};
+    case 'replaced':
+      return {row, effects: [{kind: 'readBack'}]};
+    default:
+      return {row, effects: []};
+  }
+}
+
+/** The ink was replaced by Kept's text box. */
+export function onReplaced(row: Row): Row {
+  return {...row, state: 'replaced'};
+}
+
+/** A step failed; the write window reruns it. */
+export function onFailed(row: Row, error: string): Row {
+  return {...row, state: 'failed', error};
+}
+
+/** Mark processed in Kept (R18): Save files the typed text like a recognised row; Discard settles it as it is. */
+export function onMarkSaved(row: Row, text: string): Step {
+  return {row: {...row, state: 'received', text}, effects: [{kind: 'file', text, update: row.item}]};
+}
+
+/** A meeting row whose band overlaps the new gutter line's band is re-committed instead of doubled (R13). */
+export function overlaps(a: {start: string; end: string}, b: {start: string; end: string}): boolean {
+  return a.start < b.end && b.start < a.end;
+}
