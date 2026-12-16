@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-297 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+303 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -654,6 +654,58 @@ Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#what-appears
 Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#schedule-and-cards`
 
 ## Day page
+
+### Day page off: Daily shows no Page pill and writes nothing
+
+- **Given** the Day page module is off (the default) and today has a meeting
+- **When** I open Kept on Daily
+- **Then** the day panel has no Page pill and no day note exists
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `features.md#experimental`
+
+### "+ Page" starts today's page in a new yearly note, with Kept's elements on it
+
+- **Given** the Day page module is on and today has a meeting and a Next todo
+- **When** I open Daily and tap "+ Page"
+- **Then** Days 2026 is created in Note/Days with today's page and its keyword
+- **And** the page holds the header, the meeting in its hour and the printed todo
+- **When** I tap the pill again
+- **Then** it opens today's page
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx`
+
+### Pages of later and earlier days go into the note in date order
+
+- **Given** the Day page module is on
+- **When** I start tomorrow's page first, then today's
+- **Then** today's page comes before tomorrow's
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx`
+
+### A new year starts a new yearly note
+
+- **Given** it is 31 December and the Day page module is on
+- **When** I start tomorrow's page
+- **Then** it is the first page of Days 2027
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx`
+
+### Opened from the day page, the pill leads back to it, and the page follows a moved meeting
+
+- **Given** today's page exists
+- **When** the meeting moves to 14:00 and I open Kept from the day page
+- **Then** the pill says "‹ Page" and opens the page
+- **And** the meeting stands at its new hour on the page
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#back-to-the-page`
+
+### Opened from a PDF, "+ Page" explains why it can't create the note
+
+- **Given** the Day page module is on and Kept is opened from a PDF
+- **When** I tap "+ Page"
+- **Then** the status line says so and no note is created
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx`
 
 ### Day page off: Features shows only its switch, and nothing is drawn
 

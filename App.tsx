@@ -58,6 +58,7 @@ import {clearReturnRecord, getReturnRecord, recordPluginOpen} from './src/storag
 import {loadSettings} from './src/storage/settingsStorage';
 import {FolderEntry, deleteTempTree, getPrivateTempDir, setOpenPathObserver} from './src/supernote/fileSystem';
 import {getCurrentNotePath, rememberLaunchNotePath} from './src/supernote/hostContext';
+import {refreshDayPageOnOpen} from './src/storage/dayPage/writeWindow';
 import {appendDebugLogFile, writePerfTraceFile} from './src/supernote/diagnosticFiles';
 import {log, logError} from './src/utils/log';
 import {BUILD_INFO} from './src/generated/buildInfo';
@@ -362,9 +363,10 @@ function AppShell({onProfileSwitched}: {onProfileSwitched: () => void}): React.J
         // and says why, and Finish, Load or Skip leave a cache that is built on use
         // (docs/dev/history/technical-design-fresh-start-profile.md §3.6).
         if (loadedSettings.setupAssistant !== 'pending') {
-          refreshCache(loadedSettings).catch(e =>
-            logError('App: background cache refresh failed', errorMessage(e)),
-          );
+          refreshCache(loadedSettings)
+            // Over today's day page: its printed elements follow what was just read (day page §5.2).
+            .then(() => refreshDayPageOnOpen(loadedSettings, currentPath))
+            .catch(e => logError('App: background cache refresh failed', errorMessage(e)));
         }
 
         // Where to land is one pure decision (domain/returnContext.ts's

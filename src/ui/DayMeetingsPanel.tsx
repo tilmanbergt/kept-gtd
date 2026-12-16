@@ -49,6 +49,11 @@ interface Props<T extends {meeting: Pick<Meeting, 'tags'>}, K extends string> {
    * row instead. The list's own line keeps only its page arrows.
    */
   compact?: boolean;
+  /**
+   * Daily's Page pill (docs/dev/history/technical-design-day-page.md §7.1): shown left of the
+   * 1-line/2-line switch, in compact mode on a meeting tab only.
+   */
+  dayAction?: React.ReactNode;
   textColor: string;
   borderColor: string;
 }
@@ -65,6 +70,7 @@ export default function DayMeetingsPanel<T extends {meeting: Pick<Meeting, 'tags
   emptyHint,
   listResetKey,
   compact = false,
+  dayAction,
   textColor,
   borderColor,
 }: Props<T, K>): React.JSX.Element {
@@ -78,7 +84,10 @@ export default function DayMeetingsPanel<T extends {meeting: Pick<Meeting, 'tags
         onChange={onTabChange}
         trailing={
           compact && shown.activeKey !== GOOGLE_TAB ? (
-            <LayoutSwitch layout={layout} onChange={setLayout} textColor={textColor} />
+            <View style={styles.trailing}>
+              {dayAction}
+              <LayoutSwitch layout={layout} onChange={setLayout} textColor={textColor} />
+            </View>
           ) : onClose ? (
             <Pressable onPress={onClose} hitSlop={8} style={[styles.close, {borderColor: textColor}]}>
               <Text style={[styles.closeText, {color: textColor}]}>Close ✕</Text>
@@ -113,6 +122,7 @@ export default function DayMeetingsPanel<T extends {meeting: Pick<Meeting, 'tags
 const styles = StyleSheet.create({
   root: {flex: 1},
   fill: {flex: 1},
+  trailing: {flexDirection: 'row', alignItems: 'center'},
   close: {
     borderWidth: 1.5,
     borderRadius: 4,

@@ -10,6 +10,14 @@ or your project/area files are stored.
 
 ## [Unreleased]
 
+### Experimental
+- Day page: a handwritten page per day in a yearly note (`Note/Days/Days 2026.note`), drawn on its
+  own template with today's meetings in their hours, a header and up to five of Daily's Next todos.
+  Daily's day panel has a Page pill on Today and Tomorrow: **+ Page** starts the day's page,
+  **Page** opens it, **‹ Page** leads back when Kept was opened from it. Kept refreshes the printed
+  part of today's page whenever it opens over it. Off by default: Settings → Features → Day page,
+  with its folder, printed todos and Redraw template.
+
 ## [0.26.0] — 2026-12-16
 
 ### New

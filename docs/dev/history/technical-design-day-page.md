@@ -313,4 +313,29 @@ Open, checked on the device with step 3:
 
 ## 12. As built
 
-(Filled in by the implementation.)
+Stage A (A1-A6):
+
+- **Extractions (§2.3).** `domain/managedElements.ts` (`isManaged`, `managedUserData`,
+  `parseManagedUserData`) is used by marks and note pieces; `supernote/pageEdits.ts` holds
+  `retryOnBusy`, `modifyElements`, `saveNote`, `deleteManaged` and `replaceManaged`, used by
+  `markIcons.ts` and `meetingNoteContent.ts`. `replaceManaged` gained an `inOpenNote` mode
+  (save → delete → insert page-level → save) next to the file-level one; `noteFindability`'s
+  `staleManagedNums` takes the "is ours" test as a parameter.
+- **Ports (§2.2).** `penUpRecord.ts` is trimmed to what the day page uses; `strokesSince` leaves
+  out only lasso trails (shapes count as ink). `penUpListener.ts` logs through `utils/log`.
+- **The yearly note's first page.** `createNote` makes a note with one page; that page becomes the
+  year's first day page (keyword written onto it) instead of inserting a second page and leaving
+  a blank page 0. A note left with one page and no keyword (an interrupted start) is reused.
+- **Meeting "boxes"** are non-editable text boxes in the meeting's slot band (`slotBand`, one hour
+  without an end); `buildTextboxElement` has no frame option, so no outline is drawn.
+- **Template.** The version is in the file name (`day-page-a5x-v1.png`); an older version's file
+  is left in place, not deleted.
+- **Refresh on open** (§5.2 step 3) is in stage A already (`storage/dayPage/writeWindow.ts`,
+  called by App after the cache refresh): only when the open note is this year's day note.
+  The other write-window steps follow in stage C.
+- **‹ Page** is decided by where Kept was opened from (the launch note and its current page),
+  not by the return record, so it also shows when the page was opened by hand.
+- **Help list.** `day-page.md` is the 28th row of the help's page list; the fit test's limit went
+  from 27 to 28 rows (~1140 of ~1243 dp).
+- **Files.** No format change in stage A: settings gain `dayPage` and `modules.dayPage` with
+  defaults; nothing is written to data files.

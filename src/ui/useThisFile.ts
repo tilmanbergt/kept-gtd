@@ -25,8 +25,13 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Changes on every reopen of the plugin (for hooks that depend on where Kept was opened from). */
+export function useLaunchTick(): number {
+  return useSyncExternalStore(subscribe, () => launchTick);
+}
+
 export function useThisFile(active: boolean): ThisFileTargets | null {
-  const tick = useSyncExternalStore(subscribe, () => launchTick);
+  const tick = useLaunchTick();
   const [targets, setTargets] = useState<ThisFileTargets | null>(null);
   useEffect(() => {
     if (!active) return;

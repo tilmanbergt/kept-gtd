@@ -4,7 +4,7 @@ import {and, given, scenario, then, when} from '../../test-helpers/scenario/scen
 
 // Settings → Features → Day page (docs/dev/history/technical-design-day-page.md §8, §3.3).
 const DESIGN = 'technical-design-day-page.md';
-const HELP = 'settings.md#features';
+const HELP = 'day-page.md#settings';
 
 async function openFeatures(): Promise<void> {
   await tapTab('Settings');

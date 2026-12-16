@@ -72,9 +72,11 @@ Both lists belong to the active [profile](profiles-and-demo.md#profiles) and pag
 Switch parts of Kept GTD on or off, see [Features and integrations](features.md). The switches on the left take effect immediately:
 
 - [Project close-out](features.md#project-close-out): the checklist, outcomes and archive PDF when a project is done. Off: Done projects are archived directly.
-- [Experimental](features.md#experimental): the [Google Calendar](features.md#google-calendar) and [Gmail](features.md#gmail) integrations, [Notebook contents](projects-and-areas.md#contents-experimental) - the headings list on a project's or area's [Notebook tab](projects-and-areas.md#the-notebook-tab) - and the Day page
+- [Experimental](features.md#experimental): the [Google Calendar](features.md#google-calendar) and [Gmail](features.md#gmail) integrations, [Notebook contents](projects-and-areas.md#contents-experimental) - the headings list on a project's or area's [Notebook tab](projects-and-areas.md#the-notebook-tab) - and the [Day page](day-page.md)
 
-When none of these is on, the right side says what it is for.
+When Google Calendar, Gmail and the Day page are all off, the right side says so.
+
+While the Day page is on, the right side shows [its settings](day-page.md#settings).
 
 ### Google Calendar and Gmail
 
