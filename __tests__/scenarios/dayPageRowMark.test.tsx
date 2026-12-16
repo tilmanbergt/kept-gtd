@@ -1,7 +1,7 @@
 import {screen} from '@testing-library/react-native';
 import {PEN} from '../../src/domain/dayPage/ink';
 import {device} from '../../test-helpers/fakeDevice/device';
-import {openApp, reopenApp, tap, tapTab, type} from '../../test-helpers/scenario/app';
+import {expectNotShows, expectShows, openApp, reopenApp, tap, tapTab, type} from '../../test-helpers/scenario/app';
 import {fixedClock} from '../../test-helpers/scenario/clock';
 import {dataFile, INBOX_FILE, putFile, sectionLines} from '../../test-helpers/scenario/files';
 import {and, given, scenario, then, when} from '../../test-helpers/scenario/scenario';
@@ -51,11 +51,13 @@ scenario('A day-page mark shows its handwriting, typed and saved it is filed and
   });
 });
 
-scenario('A discarded day-page mark leaves the box light grey and the handwriting as it is', {feature: 'Day page', design: DESIGN, help: 'day-page.md#colours-of-the-box'}, () => {
+scenario('A discarded day-page mark, asked without a bookmark, leaves the box light grey and the handwriting as it is', {feature: 'Day page', design: DESIGN, help: 'day-page.md#colours-of-the-box'}, () => {
   given('a light-grey row waits as a mark', greyRow);
   when('I open the mark and discard it', async () => {
     await openTheMark();
     await tap(/^Discard/);
+    expectShows(/^Discard mark/);
+    expectNotShows(/bookmark/);
     await tap('Discard');
     await drain();
   });

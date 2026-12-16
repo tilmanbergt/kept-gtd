@@ -77,8 +77,23 @@ function meetingsOf(ref: ItemRef): Meeting[] {
   return (ref.owner === 'inbox' ? getCachedInbox()?.meetings : findCachedItem(ref.path)?.meetings) ?? [];
 }
 
-/** Writes the row's todo or meeting and returns where it is now. */
-export async function fileRow(settings: GtdParaSettings, row: Row, text: string): Promise<ItemRef> {
+/** The one todo of the owner with the row's day source that no other row of that day holds (`others`), or -1. */
+function bySourceIndex(item: ItemRef, daySource: string, others: string[]): number {
+  const found = tasksOf(item).map((t, i) => ({t, i})).filter(({t}) => t.fields.source === daySource && !others.includes(t.text));
+  return found.length === 1 ? found[0].i : -1;
+}
+
+/** Where the row's todo is: by its text as Kept wrote it, else (renamed in Kept since) by its day source. -1: gone. */
+function taskIndexOf(item: ItemRef, daySource: string | null, others: string[]): number {
+  const byText = tasksOf(item).findIndex(t => t.text === item.text);
+  return byText >= 0 || !daySource ? byText : bySourceIndex(item, daySource, others);
+}
+
+/**
+ * Writes the row's todo or meeting and returns where it is now. `others`: the texts of the items
+ * of the day's other rows, so a renamed todo is found again without taking another row's.
+ */
+export async function fileRow(settings: GtdParaSettings, row: Row, text: string, others: string[] = []): Promise<ItemRef> {
   const {ctx, base} = await context(settings);
   const items = getCachedData()?.items ?? [];
   const inboxRef = {owner: 'inbox' as const, path: resolvePaths(settings).inboxFolder};
@@ -93,11 +108,11 @@ export async function fileRow(settings: GtdParaSettings, row: Row, text: string)
     const update = row.item?.kind === 'task' ? row.item : null;
     if (update) {
       await freshen(update.owner, update.path);
-      const index = tasksOf(update).findIndex(t => t.text === update.text);
+      const index = taskIndexOf(update, noteKey ? daySourceKey(noteKey, row.date) : null, others);
       if (index >= 0) {
         const stored = tasksOf(update)[index];
         const next = applyTaskEdit(stored, line, stored.linkedFile);
-        take(await mutateEntryTasks({item: {kind: update.owner, path: update.path}, taskIndex: index, task: stored}, tasks => tasks.map((t, i) => (i === index ? next : t)), ctx));
+        take(await mutateEntryTasks({item: {kind: update.owner, path: update.path}, taskIndex: index, task: stored}, tasks => tasks.map((t, i) => (i === index ? next : t)), {...ctx, inbox: getCachedInbox()}));
         log('dayPage filing: todo updated', update.owner);
         return {...update, text: next.text};
       }
@@ -118,7 +133,7 @@ export async function fileRow(settings: GtdParaSettings, row: Row, text: string)
     if (index >= 0) {
       const stored = meetingsOf(update)[index];
       const next: Meeting = {...stored, ...buildMeeting(fields), notePath: stored.notePath, linkedFile: stored.linkedFile};
-      take(await mutateEntryMeetings({item: {kind: update.owner, path: update.path}, meetingIndex: index, meeting: stored}, ms => ms.map((m, i) => (i === index ? next : m)), ctx));
+      take(await mutateEntryMeetings({item: {kind: update.owner, path: update.path}, meetingIndex: index, meeting: stored}, ms => ms.map((m, i) => (i === index ? next : m)), {...ctx, inbox: getCachedInbox()}));
       log('dayPage filing: meeting updated', update.owner);
       return {...update, text: next.title};
     }
@@ -155,7 +170,6 @@ export async function keptVersion(settings: GtdParaSettings, row: Row, otherText
   }
   const noteKey = sourceKey(row.notePath, base);
   if (!noteKey) return null;
-  const key = daySourceKey(noteKey, row.date);
-  const found = tasksOf(item).filter(t => t.fields.source === key && !otherTexts.includes(t.text));
-  return found.length === 1 ? {...item, text: found[0].text} : null;
+  const index = bySourceIndex(item, daySourceKey(noteKey, row.date), otherTexts);
+  return index >= 0 ? {...item, text: tasksOf(item)[index].text} : null;
 }

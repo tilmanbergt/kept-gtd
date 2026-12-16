@@ -67,12 +67,15 @@ export async function findDayPage(dayPage: Pick<DayPageSettings, 'folder'>, date
   return page === undefined ? null : {path, page, date};
 }
 
-/** The date a page of a day note stands for, or null (a page without a day keyword). */
+/**
+ * The date a page of a day note stands for, or null (a page without a day keyword). Read from the
+ * page's own keyword each time: pages move when a day is inserted or reordered, and a row must
+ * never be filed under another day.
+ */
 export async function dateOfDayPage(path: string, page: number): Promise<string | null> {
-  for (const fresh of [false, true]) {
-    for (const [date, p] of await dayPagesOf(path, fresh)) {
-      if (p === page) {return date;}
-    }
+  for (const k of await getKeyWords(path, [page])) {
+    const date = dateOfDayKeyword(k.keyword);
+    if (date) {return date;}
   }
   return null;
 }

@@ -393,3 +393,20 @@ Stage C (C1-C3):
   `@date` behaves as before. Checked: no CHANGELOG Upgrade note is needed - an older Kept reads the
   key as a note that doesn't resolve and shows it as an unresolved source; nothing else changes in
   data files. Private files: `day-page/record-<year>.json`, and `source` in a mark's data.
+
+After review:
+
+- **A page's date comes from its own keyword**, read each time a row is committed (`dateOfDayPage`):
+  pages move when a day is inserted, so a cached date → page map could file a row under another
+  day. The write window finds each row's current page by its day's keyword before it writes; a
+  stroke whose place isn't known is restyled by its number only on the page it was written on.
+- **Ink is what is still on the page.** A row's ink is gathered from the record by place and then
+  checked against the page's elements; an erased stroke is not read again on a re-commit. A
+  stroke number stands for the newest stroke the record saw with it (numbers are reused after an
+  erase); `PenUpRecord.setPoints` gives points to the newest matching entry.
+- **A re-commit after a rename in Kept** finds its todo by its day source among the todos no other
+  row of that day holds, instead of adding a second one. Updates build on the Inbox as just read.
+- **A meeting's dot** must be within 30 px of its gutter line's lower end (the line's recorded
+  end, else its end time).
+- **PRIVACY.md** describes the day page: its notes and template, pen-up capture, the private record
+  and that it is the one place Kept changes handwriting (colours, replacement).

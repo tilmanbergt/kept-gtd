@@ -3,8 +3,9 @@
  * every committed row - its state, commit stroke, ink, item and mark - in memory, and in
  * `<private>/day-page/record-<year>.json` after each finished job and on life events, so a job
  * cut off when the process ended is found again by the write window. Rows of a year are kept
- * with that year's file. Private data, never user content; it holds no recognised text beyond
- * what the row's item already holds in the user's own files.
+ * with that year's file. Private data in the plugin's own folder (PRIVACY.md "Day page"): a row
+ * holds the text it filed - the same as its item in the user's files - or read and couldn't file
+ * yet. Never logged.
  */
 import type {Row} from '../../domain/dayPage/rows';
 import {getPrivateDataDir, readTextFile, writeTextFile} from '../../supernote/fileSystem';

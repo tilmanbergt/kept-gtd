@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-324 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+329 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -655,6 +655,48 @@ Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#schedule-and
 
 ## Day page
 
+### After an earlier day's page was put in front, a row on it is filed with that day
+
+- **Given** today's page was the first page, and a page for 14 Dec went in front of it
+- **When** I write a row on the first page (14 Dec now) and box it
+- **Then** its source is 14 Dec, not today
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#the-page`
+
+### A pending replacement lands on its day's page after the pages moved
+
+- **Given** a filed row waits to be replaced when Kept opens, and a page for 14 Dec went in front of it
+- **When** I open Kept from the day note
+- **Then** the text box is on today's page (now the second), the first page is untouched
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### An erased word is not read again when the row is boxed again
+
+- **Given** "Call Lena" was filed
+- **When** I erase "Lena" and the box, write "Mia" after it and box the row again
+- **Then** the one todo reads "Call Mia"
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A todo renamed in Kept is updated, not doubled, when its row is boxed again
+
+- **Given** "Call Lena" was filed and renamed in Kept to "Ring Lena"
+- **When** I add "today" on the page and box the row again
+- **Then** there is still one todo, with the row's new text
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A dot in the gutter replaces a meeting only at the lower end of its line
+
+- **Given** "Sync Mieke" was filed from 14:00 to 15:30
+- **When** I put a dot in the gutter at 14:45
+- **Then** nothing is replaced
+- **When** I put a dot at the line's lower end
+- **Then** the meeting is a text box with its times
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
 ### Day page off: Daily shows no Page pill and writes nothing
 
 - **Given** the Day page module is off (the default) and today has a meeting
@@ -759,7 +801,7 @@ Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replac
 
 Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colours-of-the-box`
 
-### A discarded day-page mark leaves the box light grey and the handwriting as it is
+### A discarded day-page mark, asked without a bookmark, leaves the box light grey and the handwriting as it is
 
 - **Given** a light-grey row waits as a mark
 - **When** I open the mark and discard it

@@ -92,3 +92,27 @@ export function editRowBox(page: number, id: string, text: string): void {
   box.textBox = {textContentFull: text};
   device().fs.put(DAYS_NOTE, JSON.stringify(note));
 }
+
+/** The user erases strokes `nums` on `page` (the strokes after them move up, as in NOTE). */
+export function erase(page: number, nums: number[]): void {
+  const note = device().sdk.note(DAYS_NOTE);
+  if (!note) {throw new Error('dayPagePen: no day note');}
+  const p = note.pages[page];
+  p.elements = p.elements.filter(el => !nums.includes(el.numInPage)).map((el, i) => ({...el, numInPage: i + 1}));
+  device().fs.put(DAYS_NOTE, JSON.stringify(note));
+}
+
+/** A page for `date` is put in front of page `at` of the day note (pages after it move down). */
+export function insertDayPageAt(at: number, date: string): void {
+  const note = device().sdk.note(DAYS_NOTE);
+  if (!note) {throw new Error('dayPagePen: no day note');}
+  note.pages.splice(at, 0, {keywords: [`${date} day`], titles: [], elements: []});
+  device().fs.put(DAYS_NOTE, JSON.stringify(note));
+}
+
+/** A dot in the gutter at `time`'s height. */
+export function gutterDot(time: string): PenStroke {
+  const x = GUTTER.left + 24;
+  const y = yOfTime(time) - 4;
+  return {points: [{x, y}, {x: x + 4, y: y + 4}]};
+}

@@ -20,12 +20,13 @@ import {Effect, onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised
 import {normaliseRowText} from '../../domain/dayPage/text';
 import {HostQueue} from '../../domain/hostQueue';
 import {PageWriteGate} from '../../domain/pageWriteGate';
-import {payloadItems, rectOfRecognizeResult} from '../../domain/penCoordinates';
+import {payloadItems, rectOfRecognizeResult, sameStroke} from '../../domain/penCoordinates';
 import {kindOf, PenUpRecord, RecordEntry, storedStrokeOf} from '../../domain/penUpRecord';
 import {GtdParaSettings} from '../../domain/settings';
 import {MarkSource, PxRect, StoredStroke} from '../../domain/marks';
 import {INTERNAL_STORAGE} from '../../supernote/devicePaths';
 import {getCurrentNotePath} from '../../supernote/hostContext';
+import {getElements} from '../../supernote/noteFileApi';
 import {restyleStroke} from '../../supernote/pageEdits';
 import {addLifeHandler, addPenUpHandler, hasPenUpHandler, removeLifeHandler, removePenUpHandler} from '../../supernote/penUpListener';
 import {readPenUpStroke} from '../../supernote/penUpStrokeRead';
@@ -36,7 +37,7 @@ import {currentKnownTagIndex} from '../knownTagIndex';
 import {getLearnedFixesSync, loadLearnedFixes} from '../learnedTagFixes';
 import {closeMarkQuietly, createMarkFromStrokes} from '../marks';
 import {loadSettings} from '../settingsStorage';
-import {dateOfDayPage, forgetDayPages} from './dayNote';
+import {dateOfDayPage, findDayPage, forgetDayPages} from './dayNote';
 import {fileRow, itemAsWritten, keptVersion} from './filing';
 import {readRowBox, replaceRow, rewriteRowBox} from './rowWrites';
 import {flushRecord, forgetRecord, getRow, putRow, rowsOfDay, rowsWhere} from './record';
@@ -46,6 +47,8 @@ const KEY = 'dayPage';
 export const CHANGED_IN_KEPT = 'changed in Kept';
 /** NOTE's shape type: a stroke the user drew that NOTE turned into a shape is still theirs. */
 const SHAPE_TYPE = 700;
+/** How far (page pixels) a dot may be from the lower end of a meeting's gutter line. */
+const DOT_REACH = 30;
 
 const record = new PenUpRecord();
 const queue = new HostQueue((label, error) => logError('dayPage: job failed', label, errorMessage(error)));
@@ -171,11 +174,28 @@ function entriesOf(path: string, page: number): RecordEntry[] {
   return record.strokesSince(path, page, 0);
 }
 
-function inkOf(job: Job, row: Row): PlacedStroke[] {
-  const placed = entriesOf(job.path, job.page).filter(e => e.rect).map(e => ({num: e.num, rect: e.rect!}));
-  if (row.kind === 'todo' && row.line !== null) {return gatherRow(row.line, placed);}
-  const band = slotBand(row.start ?? '', row.end ?? '');
-  return gatherSlot(band.top, band.bottom, placed);
+/**
+ * The row's ink: the strokes the record saw in its line or slot (on the page the row was written
+ * on) that are still on the page now - an erased stroke stays in the record but must not be read
+ * again on a re-commit. Found by place, as element numbers change.
+ */
+async function inkOf(job: Job, row: Row): Promise<PlacedStroke[]> {
+  // A number stands for the newest stroke the record saw with it (numbers are reused after an erase).
+  const latest = new Map<number, RecordEntry>();
+  for (const e of entriesOf(row.notePath, row.page)) {latest.set(e.num, e);}
+  const placed = [...latest.values()].filter(e => e.rect).map(e => ({num: e.num, rect: e.rect!}));
+  let ink: PlacedStroke[];
+  if (row.kind === 'todo' && row.line !== null) {ink = gatherRow(row.line, placed);}
+  else {
+    const band = slotBand(row.start ?? '', row.end ?? '');
+    ink = gatherSlot(band.top, band.bottom, placed);
+  }
+  if (ink.length === 0) {return ink;}
+  const onPage = (await getElements(job.page, job.path))
+    .filter(el => el.type === 0)
+    .map(el => rectOfRecognizeResult((el as {recognizeResult?: unknown}).recognizeResult))
+    .filter((r): r is PxRect => r !== null);
+  return ink.filter(s => onPage.some(r => sameStroke(r, s.rect)));
 }
 
 async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
@@ -184,7 +204,7 @@ async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry
   const id = rowId('todo', job.date, line);
   const existing = await getRow(job.path, id, job.date);
   const fresh = {id, kind: 'todo' as const, notePath: job.path, page: job.page, date: job.date, line, start: null, end: null, commitNum: entry.num};
-  const ink = inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
+  const ink = await inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
   log('dayPage: box', `line=${line}`, `ink=${ink.length}`, `recommit=${existing !== null}`);
   await run(job, onCommit(existing, fresh, ink.length > 0));
 }
@@ -194,7 +214,7 @@ async function onGutterLine(job: Job, entry: RecordEntry, rect: NonNullable<Reco
   const earlier = (await rowsOfDay(job.path, job.date)).find(r => r.kind === 'meeting' && r.start && r.end && overlaps({start: r.start, end: r.end}, times)) ?? null;
   const id = earlier?.id ?? rowId('meeting', job.date, times.start);
   const fresh = {id, kind: 'meeting' as const, notePath: job.path, page: job.page, date: job.date, line: null, start: times.start, end: times.end, commitNum: entry.num};
-  const ink = inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
+  const ink = await inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
   log('dayPage: gutter line', `ink=${ink.length}`, `recommit=${earlier !== null}`);
   await run(job, onCommit(earlier, fresh, ink.length > 0));
 }
@@ -206,13 +226,17 @@ async function onDotStroke(job: Job, rect: NonNullable<RecordEntry['rect']>): Pr
     const line = lineOfBox(rect);
     row = rows.find(r => r.kind === 'todo' && r.line === line) ?? null;
   } else {
-    // A dot at the lower end of a gutter line: the meeting whose band holds it.
+    // A dot at the lower end of a meeting's gutter line (where the line ended, else its end time).
     const y = (rect.top + rect.bottom) / 2;
-    row = rows.find(r => r.kind === 'meeting' && r.start && r.end && y >= yOfTime(r.start) && y <= yOfTime(r.end) + 24) ?? null;
+    row = rows.find(r => {
+      if (r.kind !== 'meeting' || !r.end) {return false;}
+      const end = rectOfNum(r, r.commitNum)?.bottom ?? yOfTime(r.end);
+      return Math.abs(y - end) <= DOT_REACH;
+    }) ?? null;
   }
   if (!row) {return;}
   log('dayPage: dot', row.kind, row.state);
-  await run(job, onDot(row, job.dayPage.replaceMode, inkOf(job, row).length > 0));
+  await run(job, onDot(row, job.dayPage.replaceMode, (await inkOf(job, row)).length > 0));
 }
 
 /** Executes a step's effects in order, storing the row after each; follow-up steps run the same way. */
@@ -245,7 +269,7 @@ async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null>
     case 'recognise':
       return recognise(job, row);
     case 'file': {
-      const item = await fileRow(job.settings, row, effect.text);
+      const item = await fileRow(job.settings, row, effect.text, await otherItemTexts(row));
       log('dayPage: row filed', row.kind, `boxToFiledMs=${Date.now() - job.at}`);
       return onFiled(row, item, job.dayPage.replaceMode);
     }
@@ -264,6 +288,11 @@ async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null>
       await closeMarkQuietly(effect.markId);
       return null;
   }
+}
+
+/** The item texts of the other rows of the row's day (a renamed todo is found without taking theirs). */
+async function otherItemTexts(row: Row): Promise<string[]> {
+  return (await rowsOfDay(row.notePath, row.date)).filter(r => r.id !== row.id && r.item).map(r => r.item!.text);
 }
 
 /** Where the record saw stroke `num` of the row's page. */
@@ -297,7 +326,7 @@ async function readBack(job: Job, row: Row): Promise<'none' | 'taken' | 'notTake
     log('dayPage: page edit not taken, changed in Kept', row.kind);
     return 'notTaken';
   }
-  const item = await fileRow(job.settings, row, text);
+  const item = await fileRow(job.settings, row, text, await otherItemTexts(row));
   await putRow({...row, text, item, error: null});
   log('dayPage: page edit taken', row.kind);
   return 'taken';
@@ -315,16 +344,22 @@ async function restyle(job: Job, strokeNum: number, rect: PxRect | null, colour:
   }
 }
 
+/**
+ * The stored strokes of numbers `nums` on the row's page. Numbers are reused after an erase, so a
+ * number stands for the latest stroke the record saw with it.
+ */
 function strokesOf(row: Row, nums: number[]): StoredStroke[] {
-  const wanted = new Set(nums);
-  return entriesOf(row.notePath, row.page)
-    .filter(e => wanted.has(e.num))
+  const latest = new Map<number, RecordEntry>();
+  for (const e of entriesOf(row.notePath, row.page)) {latest.set(e.num, e);}
+  return nums
+    .map(n => latest.get(n))
+    .filter((e): e is RecordEntry => e !== undefined)
     .map(e => storedStrokeOf(e, PAGE))
     .filter((s): s is StoredStroke => s !== null);
 }
 
 async function recognise(job: Job, row: Row): Promise<Step> {
-  const ink = inkOf(job, row);
+  const ink = await inkOf(job, row);
   const nums = ink.map(s => s.num);
   const strokes = strokesOf(row, nums);
   const result = await recognizeStrokes(strokes, '', PAGE, job.page);
@@ -414,26 +449,38 @@ export function runWriteWindow(settings: GtdParaSettings, path: string, today: s
         openNote = {path};
         await flushRecord();
         const dayPage = dayPageOf(settings);
-        const jobOf = (row: Row): Job => ({settings, dayPage, path, page: row.page, date: row.date, at: Date.now(), dotRect: null});
+        // Pages move when a day is inserted or reordered: each row's page is found by its day's keyword.
+        const pages = new Map<string, number | null>();
+        const pageOfDay = async (date: string): Promise<number | null> => {
+          if (!pages.has(date)) {
+            const ref = await findDayPage(dayPage, date);
+            pages.set(date, ref && normalizeNotePath(ref.path) === path ? ref.page : null);
+          }
+          return pages.get(date) ?? null;
+        };
+        const jobOf = (row: Row, page: number): Job => ({settings, dayPage, path, page, date: row.date, at: Date.now(), dotRect: null});
         const year = Number(/(\d{4})\.note$/.exec(path)?.[1] ?? today.slice(0, 4));
-        for (const stored of await rowsWhere(year, r => r.notePath === path)) {
-          let row = stored;
+        for (const row of await rowsWhere(year, r => r.notePath === path)) {
           try {
-            row = await windowRow(jobOf(row), row, result);
+            const page = await pageOfDay(row.date);
+            if (page === null) {continue;}
+            await windowRow(jobOf(row, page), row, result);
           } catch (e) {
             logWarn('dayPage window: row failed', row.kind, errorMessage(e));
           }
         }
         await withGate(printToday).catch(e => logWarn('dayPage window: printing failed', errorMessage(e)));
         const todaysRows = await rowsOfDay(path, today);
-        for (const row of todaysRows.filter(r => r.state === 'replaced')) {
+        const todaysPage = await pageOfDay(today);
+        for (const row of todaysPage === null ? [] : todaysRows.filter(r => r.state === 'replaced')) {
           try {
-            const read = await readBack(jobOf(row), row);
+            const job = jobOf(row, todaysPage!);
+            const read = await readBack(job, row);
             if (read === 'taken') {result.editsTaken += 1;}
             const current = (await getRow(path, row.id, row.date)) ?? row;
             if (current.error === CHANGED_IN_KEPT) {
               result.editsNotTaken += 1;
-              await keptWins(jobOf(current), current, todaysRows.filter(r => r.id !== row.id).map(r => r.item?.text ?? ''));
+              await keptWins(job, current, todaysRows.filter(r => r.id !== row.id).map(r => r.item?.text ?? ''));
             }
           } catch (e) {
             logWarn('dayPage window: reading a text box failed', row.kind, errorMessage(e));
@@ -460,12 +507,14 @@ async function windowRow(job: Job, row: Row, result: WindowResult): Promise<Row>
   if (row.state === 'received' || (row.state === 'failed' && !row.item)) {
     // Filing cut off or refused: the text is known. Recognition cut off: only with the ink still known.
     if (row.text) {return again([{kind: 'file', text: row.text, update: row.item}]);}
-    if (inkOf(job, row).some(s => strokesOf(row, [s.num]).length > 0)) {return again([{kind: 'recognise'}]);}
+    if ((await inkOf(job, row)).some(s => strokesOf(row, [s.num]).length > 0)) {return again([{kind: 'recognise'}]);}
     if (row.state !== 'failed') {await putRow(onFailed(row, 'ink not known any more'));}
     return row;
   }
-  if (row.pendingColour) {
-    await restyle(job, row.commitNum, rectOfNum(row, row.commitNum), row.pendingColour);
+  const commitRect = rectOfNum(row, row.commitNum);
+  // Without its place, a stroke is found by its number - only safe on the page it was written on.
+  if (row.pendingColour && (commitRect || job.page === row.page)) {
+    await restyle(job, row.commitNum, commitRect, row.pendingColour);
     row = {...row, pendingColour: null};
     await putRow(row);
     result.recoloured += 1;

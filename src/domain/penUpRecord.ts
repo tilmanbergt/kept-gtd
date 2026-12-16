@@ -70,7 +70,8 @@ export class PenUpRecord {
 
   /** Stores the points read for the entry noted at `at` with number `num`. */
   setPoints(at: number, num: number, read: {points: XY[]; pressures: number[]; ms: number; error: string | null}): void {
-    const entry = this.entries.find(item => item.at === at && item.num === num);
+    // The newest such entry: a number is reused after an erase, and two pen-ups can share a millisecond.
+    const entry = [...this.entries].reverse().find(item => item.at === at && item.num === num);
     this.counts.reads += 1;
     this.counts.readMsTotal += read.ms;
     this.counts.readMsMax = Math.max(this.counts.readMsMax, read.ms);

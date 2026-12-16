@@ -39,6 +39,9 @@ import {findEnclosingItem, ResolvedParaPaths} from '../domain/settings';
 import {getCachedData, rebuildCache, setCachedInbox} from '../storage/dataCache';
 import {addMeetingToDestination, addTaskToDestination, buildMeeting, buildTask} from '../storage/itemMutations';
 import {settleDayMark} from '../storage/dayPage/capture';
+import {dayPageOf} from '../domain/dayPage/dayPageSettings';
+import {isDayNotePath} from '../domain/dayPage/pageRef';
+import {INTERNAL_STORAGE} from '../supernote/devicePaths';
 import StrokePicture from '../ui/capture/StrokePicture';
 import {
   cleanMarkDataOrphans,
@@ -105,6 +108,8 @@ interface Loaded {
   dataDir: string | null;
   /** The Note setups (thread types, loop kinds) for who an agreement is for. */
   noteSetups: NoteSetup[];
+  /** The day notes' folder: their marks have no bookmark. */
+  dayFolder: string;
 }
 
 type LassoRecognition = {state: 'recognizing' | 'done'; text: string; error: string | null};
@@ -176,7 +181,7 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
       } catch (e) {
         log('CaptureScreen: no private data folder', errorMessage(e));
       }
-      setLoaded({paths: cache.paths, currentNotePath, lasso, lassoPicture, lassoDestination, dataDir, noteSetups: settings.noteSetups});
+      setLoaded({paths: cache.paths, currentNotePath, lasso, lassoPicture, lassoDestination, dataDir, noteSetups: settings.noteSetups, dayFolder: `${INTERNAL_STORAGE}/${dayPageOf(settings).folder}`});
       const shownMs = Date.now() - t0;
       if (fromLasso) {setDestination(lassoDestination);}
       // Housekeeping, not awaited by the user.
@@ -494,7 +499,10 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
     discardAsk
       ? {
           kind: 'confirm',
-          text: `Discard mark "${discardLabel}" and remove its bookmark from ${fileNameOf(discardAsk.absPath)} p${discardAsk.mark.page + 1}?`,
+          // A day-page mark has no bookmark (technical-design-day-page.md §6.1).
+          text: loaded && isDayNotePath(discardAsk.absPath, loaded.dayFolder)
+            ? `Discard mark "${discardLabel}" from ${fileNameOf(discardAsk.absPath)} p${discardAsk.mark.page + 1}?`
+            : `Discard mark "${discardLabel}" and remove its bookmark from ${fileNameOf(discardAsk.absPath)} p${discardAsk.mark.page + 1}?`,
           detail: 'The handwriting in the note stays as it is.',
           actions: [{label: 'Discard', primary: true, onPress: () => runDiscard(discardAsk)}],
           onCancel: () => setDiscardAsk(null),
