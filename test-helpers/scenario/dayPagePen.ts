@@ -78,3 +78,17 @@ export function lastColourOf(page: number, num: number): number | null {
   const changes = device().sdk.modifications.filter(m => m.page === page && m.num === num);
   return changes.length ? changes[changes.length - 1].penColor : null;
 }
+
+/** Kept's text box of a row on `page` (marker `kept:day:row:<id>`), or undefined. */
+export function rowBox(page: number, id: string) {
+  return device().sdk.pageElements(DAYS_NOTE, page).find(el => el.userData === `kept:day:row:${id}`);
+}
+
+/** The user types `text` into the row's text box in NOTE. */
+export function editRowBox(page: number, id: string, text: string): void {
+  const note = device().sdk.note(DAYS_NOTE);
+  const box = note?.pages[page]?.elements.find(el => el.userData === `kept:day:row:${id}`);
+  if (!note || !box) {throw new Error(`dayPagePen: no text box for row ${id}`);}
+  box.textBox = {textContentFull: text};
+  device().fs.put(DAYS_NOTE, JSON.stringify(note));
+}

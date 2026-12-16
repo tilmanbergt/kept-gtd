@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-311 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+316 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -706,6 +706,47 @@ Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#back-to-t
 - **Then** the status line says so and no note is created
 
 Test: `__tests__/scenarios/dayPagePill.test.tsx`
+
+### A dot in a black box replaces the handwriting with a text box and a tick
+
+- **Given** "Call Lena" was filed from line 2
+- **When** I put a dot in its box
+- **Then** the row's handwriting and the dot are gone; a text box shows the todo
+- **And** the box got a tick, and the todo is still the one todo
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### Replace "immediately": the handwriting is replaced as soon as the todo is filed
+
+- **Given** today's page is open with Replace handwriting set to immediately
+- **When** I write "Call Lena" and draw its box
+- **Then** a text box shows the todo without a dot
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#settings`
+
+### Replace "when Kept opens": a dot changes nothing on the page
+
+- **Given** a filed row, with Replace handwriting set to when Kept opens
+- **When** I put a dot in its box
+- **Then** the handwriting stays
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#settings`
+
+### An edit in the text box goes into the todo with the next dot
+
+- **Given** a row was replaced by its text box
+- **When** I change the text box to "Call Lena about bulbs" and put a dot in the box
+- **Then** the one todo has the new text, still with the day page as its source
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### Changed in Kept and on the page: Kept's todo wins
+
+- **Given** a replaced row whose todo was renamed in Kept to "Ring Lena"
+- **When** I change the text box on the page as well and put a dot in the box
+- **Then** the todo keeps Kept's text
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
 
 ### Day page off: Features shows only its switch, and nothing is drawn
 

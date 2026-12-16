@@ -47,7 +47,8 @@ interface Input {
   captureOwnDestination: Destination | null;
   onAddTask: (text: string, destination: Destination) => Promise<void>;
   onAddMeeting: (fields: MeetingQuickAddFields, destination: Destination) => Promise<void>;
-  onCaptureSaved?: (mode: CaptureSaveMode) => void;
+  /** After a save; `text` is what was saved (a day-page row shows it, design-day-page §6.2). */
+  onCaptureSaved?: (mode: CaptureSaveMode, text: string) => void;
   onCaptureDestinationChange?: (destination: Destination) => void;
   /** Set on every user change of the text: recognition then never overwrites it. */
   touchedRef: React.MutableRefObject<boolean>;
@@ -223,7 +224,7 @@ export function useCapture(core: QuickAddCore, task: TaskDraftState, meeting: Me
       agreement.setJustAdded(`Added agreement "${truncateItemName(text, 40)}"`);
       core.recordTags(extractContextTags(text));
       touchedRef.current = false;
-      input.onCaptureSaved?.(mode);
+      input.onCaptureSaved?.(mode, text);
       return;
     }
     if (displayType === 'meeting') {
@@ -247,7 +248,7 @@ export function useCapture(core: QuickAddCore, task: TaskDraftState, meeting: Me
       core.recordTags(extractContextTags(composed.fields.title));
       rememberDestination(destination);
       touchedRef.current = false;
-      input.onCaptureSaved?.(mode);
+      input.onCaptureSaved?.(mode, composed.fields.title);
       return;
     }
     const list = captureItems();
@@ -285,7 +286,7 @@ export function useCapture(core: QuickAddCore, task: TaskDraftState, meeting: Me
     );
     core.recordTags(texts.flatMap(t => extractContextTags(t)));
     rememberDestination(destination);
-    input.onCaptureSaved?.(mode);
+    input.onCaptureSaved?.(mode, list.join('; '));
   };
 
   // ---- Chips: tags toggle in the single text, or in every row while split ----

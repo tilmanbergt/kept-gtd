@@ -47,7 +47,7 @@ const SHORT_TAGS = 8;
 interface Props {
   captureSeed?: CaptureSeed | null;
   /** After a successful save (all split items saved). */
-  onCaptureSaved?: (mode: CaptureSaveMode) => void;
+  onCaptureSaved?: (mode: CaptureSaveMode, text: string) => void;
   /** "File to" chip pressed. */
   onCaptureDestinationChange?: (destination: Destination) => void;
   /** The mark's or lasso's own Project/Area - always in the short "File to" list. */

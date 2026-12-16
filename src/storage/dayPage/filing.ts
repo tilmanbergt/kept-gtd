@@ -84,7 +84,9 @@ export async function fileRow(settings: GtdParaSettings, row: Row, text: string)
   const inboxRef = {owner: 'inbox' as const, path: resolvePaths(settings).inboxFolder};
 
   if (row.kind === 'todo') {
-    const target = row.item ? null : resolveAbbrevFileTarget(text, items, null);
+    // A re-commit stays where its item is; the abbreviation of that place is still left out.
+    const named = resolveAbbrevFileTarget(text, items, null);
+    const target = row.item && named?.path !== row.item.path ? null : named;
     const written = target ? removeTagFromText(text, target.tag).trim() : text;
     const noteKey = sourceKey(row.notePath, base) ?? '';
     const line = noteKey ? applySource(written, daySourceKey(noteKey, row.date)) : written;
@@ -128,4 +130,11 @@ export async function fileRow(settings: GtdParaSettings, row: Row, text: string)
   take(await addMeetingToDestination(meeting, destinationOf(ref, target?.name ?? ''), {...ctx, inbox: getCachedInbox()}));
   log('dayPage filing: meeting filed', ref.owner);
   return {...ref, kind: 'meeting', text: meeting.title};
+}
+
+/** Whether the row's item still reads as Kept wrote it (R17: an edit on the page is taken only then). */
+export async function itemAsWritten(settings: GtdParaSettings, item: ItemRef, date: string): Promise<boolean> {
+  await context(settings);
+  await freshen(item.owner, item.path);
+  return item.kind === 'task' ? tasksOf(item).some(t => t.text === item.text) : meetingsOf(item).some(m => m.title === item.text && m.date === date);
 }

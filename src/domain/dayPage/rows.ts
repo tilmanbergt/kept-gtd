@@ -50,6 +50,8 @@ export interface Row {
   item: ItemRef | null;
   markId: string | null;
   error: string | null;
+  /** A colour the box should have but couldn't get yet (the day note wasn't open); the write window sets it. */
+  pendingColour?: FeedbackColour | null;
 }
 
 export type Effect =
@@ -122,9 +124,15 @@ export function onFailed(row: Row, error: string): Row {
   return {...row, state: 'failed', error};
 }
 
-/** Mark processed in Kept (R18): Save files the typed text like a recognised row; Discard settles it as it is. */
-export function onMarkSaved(row: Row, text: string): Step {
-  return {row: {...row, state: 'received', text}, effects: [{kind: 'file', text, update: row.item}]};
+/**
+ * The row's mark was processed on the marks screen (R18, §6.2): Save filed the typed text there, so
+ * the row is recognised with that item and its box is to turn black (now or once the note is open);
+ * Discard settles it - the box stays light grey, the ink stays. The marks screen may have filed the
+ * item anywhere and in any form, so the row keeps the item it had (none for a first commit).
+ */
+export function onMarkFinished(row: Row, saved: {text: string} | null): Row {
+  if (!saved) {return {...row, markId: null};}
+  return {...row, state: 'recognised', text: saved.text, markId: null, error: null, pendingColour: 'black'};
 }
 
 /** A meeting row whose band overlaps the new gutter line's band is re-committed instead of doubled (R13). */

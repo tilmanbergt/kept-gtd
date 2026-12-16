@@ -6,6 +6,7 @@
  * are to be migrated later (Phase 3, behaviour-identical).
  */
 import {createElement, Element, ELEMENT_TYPE_TEXT, toRect} from './noteFileApi';
+import {ELEMENT_TYPE_GEO} from './sdkElements';
 
 export interface TextboxElementSpec {
   text: string;
@@ -40,5 +41,14 @@ export async function buildTextboxElement(spec: TextboxElementSpec): Promise<Ele
     textFrameStyle: 0,
     textEditable: spec.editable === false ? 0 : 1,
   };
+  return element;
+}
+
+/** A closed polygon (a GEO element) in `pen`, for marks drawn by Kept: the mark icons, the day page's tick. */
+export async function buildPolygonElement(spec: {points: Array<{x: number; y: number}>; userData: string; pageNum: number; pen: {penColor: number; penType: number; penWidth: number}}): Promise<Element> {
+  const element = (await createElement(ELEMENT_TYPE_GEO)) as Element & {geometry?: unknown};
+  element.userData = spec.userData;
+  element.pageNum = spec.pageNum;
+  element.geometry = {...spec.pen, type: 'GEO_polygon', points: spec.points};
   return element;
 }

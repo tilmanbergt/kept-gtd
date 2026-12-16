@@ -1,4 +1,4 @@
-import {onCommit, onDot, onFailed, onFiled, onMarkSaved, onRecognised, onReplaced, overlaps, Row, rowId} from '../../../src/domain/dayPage/rows';
+import {onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, Row, rowId} from '../../../src/domain/dayPage/rows';
 
 const fresh = {id: rowId('todo', '2026-12-15', 3), kind: 'todo' as const, notePath: '/n.note', page: 0, date: '2026-12-15', line: 3, start: null, end: null, commitNum: 12};
 const item = {owner: 'inbox' as const, path: '/Inbox', kind: 'task' as const, text: 'Call Lena'};
@@ -58,7 +58,9 @@ describe('rows', () => {
 
   it('failures and saved marks', () => {
     expect(onFailed(received(), 'busy')).toEqual(expect.objectContaining({state: 'failed', error: 'busy'}));
-    expect(onMarkSaved({...received(), state: 'tooLittle', markId: 'm-1'}, 'Typed').effects).toEqual([{kind: 'file', text: 'Typed', update: null}]);
+    const grey = {...received(), state: 'tooLittle' as const, markId: 'm-1'};
+    expect(onMarkFinished(grey, {text: 'Typed'})).toEqual(expect.objectContaining({state: 'recognised', text: 'Typed', markId: null, pendingColour: 'black'}));
+    expect(onMarkFinished(grey, null)).toEqual(expect.objectContaining({state: 'tooLittle', markId: null}));
   });
 
   it('meetings overlap by their times', () => {

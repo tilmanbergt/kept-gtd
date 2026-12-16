@@ -16,6 +16,8 @@ import {errorMessage} from '../utils/errorMessage';
 import {log, logWarn} from '../utils/log';
 import {deleteElements, Element, getElements, insertElements} from './noteFileApi';
 import {errText, SdkElement, SdkResponse, sleep} from './sdkElements';
+import type {PxRect} from '../domain/marks';
+import {rectOfRecognizeResult, sameStroke} from '../domain/penCoordinates';
 
 /** How long to wait before the one retry after error 105 (note busy). */
 const BUSY_RETRY_MS = 500;
@@ -129,10 +131,12 @@ export async function replaceManaged(
  * user's own stroke, read from the page and modified; in the open note saved right after. Null
  * when it worked, else why not. Never throws.
  */
-export async function restyleStroke(path: string, page: number, num: number, penColor: number, inOpenNote: boolean): Promise<string | null> {
+export async function restyleStroke(path: string, page: number, num: number, rect: PxRect | null, penColor: number, inOpenNote: boolean): Promise<string | null> {
   try {
     const elements = (await getElements(page, path)) as unknown as SdkElement[];
-    const stroke = elements.find(el => el.numInPage === num);
+    // Numbers change when Kept replaced a row on the page: the stroke is found by its place.
+    const byPlace = rect ? strokesAt(elements, [rect]) : [];
+    const stroke = byPlace.length === 1 ? byPlace[0] : elements.find(el => el.numInPage === num);
     if (!stroke?.stroke) {return 'stroke not found';}
     if (stroke.stroke.penColor === penColor) {return null;}
     stroke.stroke.penColor = penColor;
@@ -143,4 +147,36 @@ export async function restyleStroke(path: string, page: number, num: number, pen
   } catch (e) {
     return errorMessage(e);
   }
+}
+
+/** The pen strokes among `elements` that stand at one of `rects` (`sameStroke`); a place two strokes match is skipped. */
+export function strokesAt(elements: SdkElement[], rects: PxRect[]): SdkElement[] {
+  const strokes = elements.filter(el => el.type === 0);
+  return rects.flatMap(rect => {
+    const hits = strokes.filter(el => {
+      const at = rectOfRecognizeResult((el as {recognizeResult?: unknown}).recognizeResult);
+      return at !== null && sameStroke(at, rect);
+    });
+    return hits.length === 1 ? hits : [];
+  });
+}
+
+/**
+ * Replaces the user's strokes at `rects` on `page` of the open note by `elements` (the day page's
+ * typed row, §5.1): save, find the strokes by place (numbers change), delete them, insert, save.
+ * Throws when a step fails; nothing is inserted when the delete failed.
+ */
+export async function replaceStrokes(page: number, path: string, rects: PxRect[], elements: Element[]): Promise<{deleted: number; inserted: number}> {
+  await saveNote();
+  const found = strokesAt((await getElements(page, path)) as unknown as SdkElement[], rects);
+  const nums = found.map(el => el.numInPage);
+  if (nums.length > 0) {
+    await pageLevel('deletePageElements', () => PluginCommAPI.deletePageElements(nums, page, null));
+  }
+  if (elements.length > 0) {
+    await pageLevel('insertPageElements', () => PluginCommAPI.insertPageElements(elements, page, null));
+  }
+  if (!(await saveNote())) {logWarn('pageEdits: save after replacing strokes failed', `page=${page}`);}
+  log('pageEdits: strokes replaced', `page=${page}`, `wanted=${rects.length}`, `deleted=${nums.length}`, `inserted=${elements.length}`);
+  return {deleted: nums.length, inserted: elements.length};
 }

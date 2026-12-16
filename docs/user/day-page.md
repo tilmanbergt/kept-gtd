@@ -63,6 +63,18 @@ Kept shows what happened by the colour of the box (or gutter line) you drew - yo
 
 With **Colour feedback** off in [the settings](day-page.md#settings), Kept changes none of your strokes; it still files what it reads.
 
+## Replacing the handwriting
+
+Once a line is filed, Kept can put typed text in its place: your handwriting of that line goes, a text box with the todo (or the meeting with its times) takes its place, and the box gets a tick. When that happens is set under **Replace handwriting with text** in [the settings](day-page.md#settings):
+
+- **On a dot** (the default): put a small dot inside the black box (for a meeting, at the lower end of its gutter line).
+- **Immediately**: as soon as the line is filed.
+- **When Kept opens**: the next time you open Kept from the day note.
+
+A dot in a light-grey box does nothing; a line that wasn't read stays handwriting.
+
+The text box is yours to correct: change its text in the note, then put a dot in the ticked box, and Kept changes the todo or meeting to match - in the place where it is now. If the todo was changed in Kept as well since, Kept's version wins and the text box is written again.
+
 ## Settings
 
 While the Day page is on, [Settings → Features](settings.md#features) shows its settings on the right:

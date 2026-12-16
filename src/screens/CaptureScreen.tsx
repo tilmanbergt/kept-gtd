@@ -38,6 +38,7 @@ import {collectOpenMarks, fileNameOf, groupMarks, markDate, MarkScope, OpenMark}
 import {findEnclosingItem, ResolvedParaPaths} from '../domain/settings';
 import {getCachedData, rebuildCache, setCachedInbox} from '../storage/dataCache';
 import {addMeetingToDestination, addTaskToDestination, buildMeeting, buildTask} from '../storage/itemMutations';
+import {settleDayMark} from '../storage/dayPage/capture';
 import {
   cleanMarkDataOrphans,
   createMarkFromLasso,
@@ -403,7 +404,7 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
     else {onExit();}
   };
 
-  const onCaptureSaved = async (mode: CaptureSaveMode) => {
+  const onCaptureSaved = async (mode: CaptureSaveMode, savedText: string) => {
     // An agreement went to its owner's file: "& view" opens that Project or Area.
     const agreementItem = agreementSavedRef.current ? items.find(i => i.path === agreementSavedRef.current) : undefined;
     agreementSavedRef.current = null;
@@ -417,6 +418,7 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
       try {
         setBusy(true);
         const r = await finishMark(open, 'done', loaded?.currentNotePath ?? null);
+        if (r.day) {await settleDayMark(r.day.notePath, r.day.source, savedText);}
         if (!r.iconOk) {
           setInfo(`Saved. The bookmark in ${fileNameOf(open.absPath)} p${open.mark.page + 1} stays as it is (${r.iconDetail}).`);
         }
@@ -468,6 +470,7 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
     try {
       setBusy(true);
       const r = await finishMark(open, 'remove', loaded?.currentNotePath ?? null);
+      if (r.day) {await settleDayMark(r.day.notePath, r.day.source, null);}
       setInfo(
         r.iconOk
           ? `Discarded the mark in ${fileNameOf(open.absPath)} p${open.mark.page + 1}.`

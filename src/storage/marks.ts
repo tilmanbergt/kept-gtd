@@ -353,26 +353,47 @@ export interface FinishResult {
   removed: boolean;
   iconOk: boolean;
   iconDetail: string;
+  /** A day-page row's mark: where it came from, so its row can follow (storage/dayPage/capture.ts). */
+  day: {notePath: string; source: MarkSource} | null;
 }
 
 /**
  * After Save ('done': bookmark becomes the check icon) or Discard ('remove':
  * icon removed): removes the `## Marks` line first (the mark is processed
  * once that is written), then changes the icon - a failure there is queued
- * for later, never an error - and deletes the private data.
+ * for later, never an error - and deletes the private data. A day-page mark
+ * has no icon (design-day-page §6.2): its row follows instead, through `day`.
  * Throws only when the line can't be written.
  */
 export async function finishMark(open: OpenMark, change: 'done' | 'remove', currentPath: string | null): Promise<FinishResult> {
   const cache = getCachedData();
   const inboxFolder = cache?.paths.inboxFolder ?? resolvePaths(await loadSettings()).inboxFolder;
+  const data = await readMarkData(open.mark.id);
+  const day = data?.source?.kind === 'day' ? {notePath: data.path, source: data.source} : null;
   const removed = await removeMarkLine(markFileRef(open.owner, {inboxFolder}), open.mark.id);
-  const icon = await changeMarkIcon({id: open.mark.id, path: open.absPath, page: open.mark.page}, change, currentPath);
-  if (!icon.ok && icon.retry) {
-    await addPendingIconChange({id: open.mark.id, path: open.absPath, page: open.mark.page, change});
+  let icon = {ok: true, retry: false, detail: 'no icon'};
+  if (!day) {
+    icon = await changeMarkIcon({id: open.mark.id, path: open.absPath, page: open.mark.page}, change, currentPath);
+    if (!icon.ok && icon.retry) {
+      await addPendingIconChange({id: open.mark.id, path: open.absPath, page: open.mark.page, change});
+    }
   }
   await deleteMarkData(open.mark.id);
-  log('marks: finished', open.mark.id, change, `removed=${removed}`, `icon=${icon.ok}`, icon.detail);
-  return {removed, iconOk: icon.ok, iconDetail: icon.detail};
+  log('marks: finished', open.mark.id, change, `removed=${removed}`, `icon=${icon.ok}`, icon.detail, `day=${day !== null}`);
+  return {removed, iconOk: icon.ok, iconDetail: icon.detail, day};
+}
+
+/**
+ * Closes a day-page row's mark without the marks screen: the row was committed again and filed
+ * (design-day-page §6.2). Removes its line and its data; there is no icon. Throws when the line
+ * can't be written.
+ */
+export async function closeMarkQuietly(id: string): Promise<void> {
+  const data = await readMarkData(id);
+  if (!data) {return;}
+  const removed = await removeMarkLine(await ownerFor(data.path), id);
+  await deleteMarkData(id);
+  log('marks: closed', id, `removed=${removed}`);
 }
 
 /** Retries queued icon changes for the note open right now (only that note can be changed safely). Never throws. */

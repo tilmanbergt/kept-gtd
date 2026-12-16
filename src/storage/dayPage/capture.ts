@@ -15,14 +15,14 @@ import {dayPageOf, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, PEN, PlacedStroke, StrokeClass} from '../../domain/dayPage/ink';
 import {PAGE, slotBand, yOfTime, zoneOf} from '../../domain/dayPage/layout';
 import {isDayNotePath} from '../../domain/dayPage/pageRef';
-import {Effect, onCommit, onDot, onFailed, onFiled, onRecognised, overlaps, Row, rowId, Step} from '../../domain/dayPage/rows';
+import {Effect, onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, Row, rowId, Step} from '../../domain/dayPage/rows';
 import {normaliseRowText} from '../../domain/dayPage/text';
 import {HostQueue} from '../../domain/hostQueue';
 import {PageWriteGate} from '../../domain/pageWriteGate';
 import {payloadItems, rectOfRecognizeResult} from '../../domain/penCoordinates';
 import {kindOf, PenUpRecord, RecordEntry, storedStrokeOf} from '../../domain/penUpRecord';
 import {GtdParaSettings} from '../../domain/settings';
-import {StoredStroke} from '../../domain/marks';
+import {MarkSource, PxRect, StoredStroke} from '../../domain/marks';
 import {INTERNAL_STORAGE} from '../../supernote/devicePaths';
 import {getCurrentNotePath} from '../../supernote/hostContext';
 import {restyleStroke} from '../../supernote/pageEdits';
@@ -33,13 +33,16 @@ import {errorMessage} from '../../utils/errorMessage';
 import {log, logError, logWarn} from '../../utils/log';
 import {currentKnownTagIndex} from '../knownTagIndex';
 import {getLearnedFixesSync, loadLearnedFixes} from '../learnedTagFixes';
-import {createMarkFromStrokes} from '../marks';
+import {closeMarkQuietly, createMarkFromStrokes} from '../marks';
 import {loadSettings} from '../settingsStorage';
 import {dateOfDayPage, forgetDayPages} from './dayNote';
-import {fileRow} from './filing';
+import {fileRow, itemAsWritten} from './filing';
+import {readRowBox, replaceRow} from './rowWrites';
 import {flushRecord, forgetRecord, getRow, putRow, rowsOfDay} from './record';
 
 const KEY = 'dayPage';
+/** A row's error when its text box was edited on the page after the item changed in Kept (R17). */
+export const CHANGED_IN_KEPT = 'changed in Kept';
 /** NOTE's shape type: a stroke the user drew that NOTE turned into a shape is still theirs. */
 const SHAPE_TYPE = 700;
 
@@ -141,6 +144,8 @@ interface Job {
   date: string;
   /** The signal stroke's pen-up time, for the timing log. */
   at: number;
+  /** A dot's place: it is replaced with the row's ink. */
+  dotRect: PxRect | null;
 }
 
 async function onSignal(entry: RecordEntry, cls: StrokeClass): Promise<void> {
@@ -151,7 +156,7 @@ async function onSignal(entry: RecordEntry, cls: StrokeClass): Promise<void> {
   if (!path || !isDayNotePath(path, `${INTERNAL_STORAGE}/${dayPage.folder}`)) {return;}
   const date = await dateOfDayPage(path, entry.page);
   if (!date) {return;}
-  const job: Job = {settings, dayPage, path, page: entry.page, date, at: entry.at};
+  const job: Job = {settings, dayPage, path, page: entry.page, date, at: entry.at, dotRect: cls === 'dot' ? entry.rect : null};
   if (cls === 'box') {await onBox(job, entry, entry.rect);}
   else if (cls === 'gutterLine') {await onGutterLine(job, entry, entry.rect);}
   else {await onDotStroke(job, entry.rect);}
@@ -231,7 +236,7 @@ async function run(job: Job, step: Step): Promise<void> {
 async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null> {
   switch (effect.kind) {
     case 'restyle':
-      await restyle(job, effect.num, effect.colour);
+      await restyle(job, effect.num, rectOfNum(row, effect.num), effect.colour);
       return null;
     case 'recognise':
       return recognise(job, row);
@@ -245,21 +250,59 @@ async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null>
       await putRow({...row, markId});
       return null;
     }
-    case 'closeMark':
     case 'replace':
+      await withGate(() => replaceRow(row, job.page, job.path, [...inkRects(row), ...(job.dotRect ? [job.dotRect] : [])], rectOfNum(row, row.commitNum)));
+      return {row: onReplaced(row), effects: []};
     case 'readBack':
-      // Replacing the ink, reading a written-back text box and closing a row's mark are the
-      // write window's and the replacement's work (§5, §6.2).
-      log('dayPage: left for the page writes', effect.kind);
+      await readBack(job, row);
+      return null;
+    case 'closeMark':
+      await closeMarkQuietly(effect.markId);
       return null;
   }
 }
 
-async function restyle(job: Job, strokeNum: number, colour: keyof typeof PEN): Promise<void> {
+/** Where the record saw stroke `num` of the row's page. */
+function rectOfNum(row: Row, strokeNum: number): PxRect | null {
+  return entriesOf(row.notePath, row.page).filter(e => e.num === strokeNum).pop()?.rect ?? null;
+}
+
+async function withGate<T>(write: () => Promise<T>): Promise<T> {
+  const end = dayPageGate.begin();
+  try {
+    return await write();
+  } finally {
+    end();
+  }
+}
+
+/** Where the record saw the row's ink. */
+function inkRects(row: Row): PxRect[] {
+  return row.inkNums.map(n => rectOfNum(row, n)).filter((r): r is PxRect => r !== null);
+}
+
+/**
+ * R9a / R17: the row's text box was edited on the page - its item takes the new text, unless the
+ * item was changed in Kept since; then the box is left for the write window (Kept wins).
+ */
+async function readBack(job: Job, row: Row): Promise<void> {
+  const text = await readRowBox(row, job.page, job.path);
+  if (text === null || text === row.text || !row.item) {return;}
+  if (!(await itemAsWritten(job.settings, row.item, row.date))) {
+    await putRow({...row, error: CHANGED_IN_KEPT});
+    log('dayPage: page edit not taken, changed in Kept', row.kind);
+    return;
+  }
+  const item = await fileRow(job.settings, row, text);
+  await putRow({...row, text, item, error: null});
+  log('dayPage: page edit taken', row.kind);
+}
+
+async function restyle(job: Job, strokeNum: number, rect: PxRect | null, colour: keyof typeof PEN): Promise<void> {
   if (!job.dayPage.colourFeedback) {return;}
   const end = dayPageGate.begin();
   try {
-    const error = await restyleStroke(job.path, job.page, strokeNum, PEN[colour], true);
+    const error = await restyleStroke(job.path, job.page, strokeNum, rect, PEN[colour], true);
     if (error) {logWarn('dayPage: restyle failed', colour, error);}
     else {log('dayPage: restyled', colour, `msSincePenUp=${Date.now() - job.at}`);}
   } finally {
@@ -295,6 +338,36 @@ async function markRow(job: Job, row: Row): Promise<string> {
     ? {left: Math.min(...rects.map(r => r.left)), top: Math.min(...rects.map(r => r.top)), right: Math.max(...rects.map(r => r.right)), bottom: Math.max(...rects.map(r => r.bottom))}
     : null;
   return createMarkFromStrokes({notePath: job.path, page: job.page, strokes, rect, pageSize: PAGE, source: {kind: 'day', date: job.date, rowId: row.id}});
+}
+
+/**
+ * A day-page row's mark was saved or discarded on the marks screen (design-day-page §6.2): the row
+ * follows on the capture queue. Save: the item is filed already, the row is recognised and its box
+ * turns black - now when the day note is open (then "immediately" also replaces it), else in the
+ * write window. Discard: the row settles as it is, its box stays light grey.
+ */
+export function settleDayMark(notePath: string, source: MarkSource, savedText: string | null): Promise<void> {
+  return new Promise(resolve => {
+    queue.queue('dayPage.markFinished', async () => {
+      try {
+        const row = await getRow(notePath, source.rowId, source.date);
+        if (!row) {return;}
+        let next = onMarkFinished(row, savedText === null ? null : {text: savedText});
+        log('dayPage: mark finished', row.kind, `saved=${savedText !== null}`);
+        await putRow(next);
+        if (savedText === null || (await currentNote()) !== notePath) {return;}
+        const settings = await loadSettings();
+        const job: Job = {settings, dayPage: dayPageOf(settings), path: notePath, page: row.page, date: row.date, at: Date.now(), dotRect: null};
+        await restyle(job, row.commitNum, rectOfNum(row, row.commitNum), 'black');
+        next = {...next, pendingColour: null};
+        await putRow(next);
+        await run(job, {row: next, effects: job.dayPage.replaceMode === 'immediate' ? [{kind: 'replace'}] : []});
+      } finally {
+        await flushRecord();
+        resolve();
+      }
+    });
+  });
 }
 
 /** Test-only: a fresh start - listener off, nothing noted, nothing remembered of any note. */
