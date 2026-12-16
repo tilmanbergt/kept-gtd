@@ -1,0 +1,131 @@
+/**
+ * Files a recognised day-page row (docs/dev/history/technical-design-day-page.md §3.2, §3.4;
+ * requirements R10, R10b, R13; D2, D3): a todo to the Project or Area its abbreviation tag names,
+ * else the Inbox, with `[source:: <note>@<day>]`; a meeting from the schedule at its snapped times,
+ * with no source (Q2). A re-commit updates the row's item where it is instead of adding a second.
+ *
+ * Headless-safe: it runs while Kept's view may be closed. The cache is built when missing, and the
+ * target file is read fresh first, so the write builds on what is on disk; a clash with an outside
+ * edit is never asked about here (no UI answers, `askWriteConflict` keeps the file) - the row
+ * fails and the write window retries it with the normal dialog. Every write goes through
+ * storage/itemMutations.ts.
+ */
+import {resolveAbbrevFileTarget} from '../../domain/abbrev';
+import {daySourceKey} from '../../domain/dayPage/pageRef';
+import type {ItemRef, Row} from '../../domain/dayPage/rows';
+import {Destination} from '../../domain/destination';
+import {removeTagFromText} from '../../domain/markdown';
+import {applySource, sourceKey} from '../../domain/provenance';
+import {GtdParaSettings, resolvePaths} from '../../domain/settings';
+import {Meeting, Task} from '../../domain/types';
+import {readTextFile} from '../../supernote/fileSystem';
+import {log} from '../../utils/log';
+import {
+  applyInboxRawContent,
+  applyItemRawContent,
+  findCachedItem,
+  getCachedData,
+  getCachedInbox,
+  refreshCache,
+  reloadCachedInbox,
+  setCachedInbox,
+} from '../dataCache';
+import {
+  addMeetingToDestination,
+  addTaskToDestination,
+  applyTaskEdit,
+  buildMeeting,
+  buildTask,
+  InboxContext,
+  MutationResult,
+  mutateEntryMeetings,
+  mutateEntryTasks,
+} from '../itemMutations';
+import {dataFilePath} from '../projectFile';
+import {normalizeLineEndings} from '../../domain/markdown';
+
+async function context(settings: GtdParaSettings): Promise<{ctx: InboxContext; base: string}> {
+  const cache = getCachedData() ?? (await refreshCache(settings));
+  if (!getCachedInbox()) await reloadCachedInbox(cache.paths.inboxFolder);
+  return {ctx: {inbox: getCachedInbox(), inboxPath: cache.paths.inboxFolder}, base: cache.paths.base};
+}
+
+/** Reads the owner's file and takes it into the cache when it changed outside Kept (the "fresh read"). */
+async function freshen(owner: ItemRef['owner'], path: string): Promise<void> {
+  const disk = normalizeLineEndings((await readTextFile(dataFilePath(owner, path))) ?? '');
+  if (!disk) return;
+  if (owner === 'inbox') {
+    if (getCachedInbox()?.rawContent !== disk) applyInboxRawContent(disk);
+  } else if (findCachedItem(path)?.rawContent !== disk) {
+    applyItemRawContent(path, disk);
+  }
+}
+
+function destinationOf(ref: Pick<ItemRef, 'owner' | 'path'>, name: string): Destination {
+  return ref.owner === 'inbox' ? {type: 'inbox'} : {type: 'item', kind: ref.owner, name, path: ref.path};
+}
+
+function take(result: MutationResult): void {
+  if (result.nextInbox) setCachedInbox(result.nextInbox);
+}
+
+function tasksOf(ref: ItemRef): Task[] {
+  return (ref.owner === 'inbox' ? getCachedInbox()?.tasks : findCachedItem(ref.path)?.tasks) ?? [];
+}
+
+function meetingsOf(ref: ItemRef): Meeting[] {
+  return (ref.owner === 'inbox' ? getCachedInbox()?.meetings : findCachedItem(ref.path)?.meetings) ?? [];
+}
+
+/** Writes the row's todo or meeting and returns where it is now. */
+export async function fileRow(settings: GtdParaSettings, row: Row, text: string): Promise<ItemRef> {
+  const {ctx, base} = await context(settings);
+  const items = getCachedData()?.items ?? [];
+  const inboxRef = {owner: 'inbox' as const, path: resolvePaths(settings).inboxFolder};
+
+  if (row.kind === 'todo') {
+    const target = row.item ? null : resolveAbbrevFileTarget(text, items, null);
+    const written = target ? removeTagFromText(text, target.tag).trim() : text;
+    const noteKey = sourceKey(row.notePath, base) ?? '';
+    const line = noteKey ? applySource(written, daySourceKey(noteKey, row.date)) : written;
+    const update = row.item?.kind === 'task' ? row.item : null;
+    if (update) {
+      await freshen(update.owner, update.path);
+      const index = tasksOf(update).findIndex(t => t.text === update.text);
+      if (index >= 0) {
+        const stored = tasksOf(update)[index];
+        const next = applyTaskEdit(stored, line, stored.linkedFile);
+        take(await mutateEntryTasks({item: {kind: update.owner, path: update.path}, taskIndex: index, task: stored}, tasks => tasks.map((t, i) => (i === index ? next : t)), ctx));
+        log('dayPage filing: todo updated', update.owner);
+        return {...update, text: next.text};
+      }
+    }
+    const ref = target ? {owner: target.kind, path: target.path} : inboxRef;
+    await freshen(ref.owner, ref.path);
+    const task = buildTask(line);
+    take(await addTaskToDestination(task, destinationOf(ref, target?.name ?? ''), {...ctx, inbox: getCachedInbox()}));
+    log('dayPage filing: todo filed', ref.owner);
+    return {...ref, kind: 'task', text: task.text};
+  }
+
+  const fields = {title: text, date: row.date, time: row.start ?? '', endTime: row.end ?? ''};
+  const update = row.item?.kind === 'meeting' ? row.item : null;
+  if (update) {
+    await freshen(update.owner, update.path);
+    const index = meetingsOf(update).findIndex(m => m.title === update.text && m.date === row.date);
+    if (index >= 0) {
+      const stored = meetingsOf(update)[index];
+      const next: Meeting = {...stored, ...buildMeeting(fields), notePath: stored.notePath, linkedFile: stored.linkedFile};
+      take(await mutateEntryMeetings({item: {kind: update.owner, path: update.path}, meetingIndex: index, meeting: stored}, ms => ms.map((m, i) => (i === index ? next : m)), ctx));
+      log('dayPage filing: meeting updated', update.owner);
+      return {...update, text: next.title};
+    }
+  }
+  const target = resolveAbbrevFileTarget(text, items, null);
+  const ref = target ? {owner: target.kind, path: target.path} : inboxRef;
+  await freshen(ref.owner, ref.path);
+  const meeting = buildMeeting({...fields, title: target ? removeTagFromText(text, target.tag).trim() : text});
+  take(await addMeetingToDestination(meeting, destinationOf(ref, target?.name ?? ''), {...ctx, inbox: getCachedInbox()}));
+  log('dayPage filing: meeting filed', ref.owner);
+  return {...ref, kind: 'meeting', text: meeting.title};
+}

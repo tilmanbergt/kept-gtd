@@ -1,0 +1,307 @@
+/**
+ * The day page's capture pipeline (docs/dev/history/technical-design-day-page.md §4; requirements
+ * R7-R13, R19): headless, registered from index.js and App while the Day page module is on.
+ *
+ * The pen-up handler is synchronous and tiny - it notes each stroke in the record and queues work;
+ * the pen is never blocked. Everything else runs one job at a time on the host queue: reading a
+ * stroke's points, and for a box, a gutter line or a dot the row's step - recognise, file, restyle,
+ * mark - as domain/dayPage/rows.ts decides. Page edits (restyles) hold the page-write gate.
+ * Strokes on any note that isn't a day page are noted and then left alone.
+ *
+ * Logs counts, ids, kinds and times only - never what was written.
+ */
+import {modulesOf} from '../../domain/features';
+import {dayPageOf, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
+import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, PEN, PlacedStroke, StrokeClass} from '../../domain/dayPage/ink';
+import {PAGE, slotBand, yOfTime, zoneOf} from '../../domain/dayPage/layout';
+import {isDayNotePath} from '../../domain/dayPage/pageRef';
+import {Effect, onCommit, onDot, onFailed, onFiled, onRecognised, overlaps, Row, rowId, Step} from '../../domain/dayPage/rows';
+import {normaliseRowText} from '../../domain/dayPage/text';
+import {HostQueue} from '../../domain/hostQueue';
+import {PageWriteGate} from '../../domain/pageWriteGate';
+import {payloadItems, rectOfRecognizeResult} from '../../domain/penCoordinates';
+import {kindOf, PenUpRecord, RecordEntry, storedStrokeOf} from '../../domain/penUpRecord';
+import {GtdParaSettings} from '../../domain/settings';
+import {StoredStroke} from '../../domain/marks';
+import {INTERNAL_STORAGE} from '../../supernote/devicePaths';
+import {getCurrentNotePath} from '../../supernote/hostContext';
+import {restyleStroke} from '../../supernote/pageEdits';
+import {addLifeHandler, addPenUpHandler, hasPenUpHandler, removeLifeHandler, removePenUpHandler} from '../../supernote/penUpListener';
+import {readPenUpStroke} from '../../supernote/penUpStrokeRead';
+import {recognizeStrokes} from '../../supernote/strokeRecognition';
+import {errorMessage} from '../../utils/errorMessage';
+import {log, logError, logWarn} from '../../utils/log';
+import {currentKnownTagIndex} from '../knownTagIndex';
+import {getLearnedFixesSync, loadLearnedFixes} from '../learnedTagFixes';
+import {createMarkFromStrokes} from '../marks';
+import {loadSettings} from '../settingsStorage';
+import {dateOfDayPage, forgetDayPages} from './dayNote';
+import {fileRow} from './filing';
+import {flushRecord, forgetRecord, getRow, putRow, rowsOfDay} from './record';
+
+const KEY = 'dayPage';
+/** NOTE's shape type: a stroke the user drew that NOTE turned into a shape is still theirs. */
+const SHAPE_TYPE = 700;
+
+const record = new PenUpRecord();
+const queue = new HostQueue((label, error) => logError('dayPage: job failed', label, errorMessage(error)));
+/** Held by every page edit of the day page (capture jobs and the write window). */
+export const dayPageGate = new PageWriteGate();
+
+/** The open note, asked once per life event (the user may have switched notes in between). */
+let openNote: {path: string | null} | null = null;
+
+const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+/** Starts or stops capturing to match the module switch (index.js at start, App and Settings on change). */
+export function syncDayPageCapture(on: boolean): void {
+  if (on && !hasPenUpHandler(KEY)) {
+    if (addPenUpHandler(KEY, onPenUp)) {
+      addLifeHandler(KEY, onLife);
+      log('dayPage: capture on');
+    }
+  } else if (!on && hasPenUpHandler(KEY)) {
+    removePenUpHandler(KEY);
+    removeLifeHandler(KEY);
+    log('dayPage: capture off');
+  }
+}
+
+/** Whether the pen-up handler is registered (tests, debug bundle). */
+export function dayPageCaptureOn(): boolean {
+  return hasPenUpHandler(KEY);
+}
+
+/** Resolves once every queued job has run (tests; the write window). */
+export function whenDayPageIdle(): Promise<void> {
+  return new Promise(resolve => queue.queue('idle', async () => resolve()));
+}
+
+function onLife(): void {
+  openNote = null;
+  queue.queue('flush', flushRecord);
+}
+
+function onPenUp(payload: unknown, at: number): void {
+  for (const item of payloadItems(payload)) {
+    const page = num(item.pageNum);
+    const number = num(item.numInPage);
+    if (page === null || number === null) {continue;}
+    const type = num(item.type);
+    const thickness = num(item.thickness);
+    const kind = kindOf(type, thickness);
+    if (kind === 'other' && type !== SHAPE_TYPE) {continue;}
+    const stroke = item.stroke && typeof item.stroke === 'object' ? (item.stroke as Record<string, unknown>) : {};
+    const rect = rectOfRecognizeResult(item.recognizeResult);
+    const entry: RecordEntry = {
+      at,
+      notePath: '',
+      page,
+      num: number,
+      rect,
+      kind,
+      thickness,
+      penColor: num(stroke.penColor),
+      penType: num(stroke.penType),
+      layerNum: num(item.layerNum),
+      maxX: num(item.maxX),
+      maxY: num(item.maxY),
+      points: null,
+      pressures: null,
+      error: null,
+    };
+    record.add(entry);
+    if (kind === 'trail' || !rect) {continue;}
+    const zone = zoneOf(rect);
+    const uuid = typeof item.uuid === 'string' ? item.uuid : null;
+    queue.queue('dayPage.note', async () => {
+      entry.notePath = (await currentNote()) ?? '';
+      if (uuid && zone !== 'header' && zone !== 'printed' && zone !== 'outside') {
+        record.setPoints(at, number, await readPenUpStroke(uuid));
+      }
+    });
+    const cls = classifyStroke({rect});
+    if (cls === 'box' || cls === 'gutterLine' || cls === 'dot') {
+      queue.queue(`dayPage.${cls}`, () => onSignal(entry, cls));
+    }
+  }
+}
+
+async function currentNote(): Promise<string | null> {
+  if (!openNote) {openNote = {path: await getCurrentNotePath()};}
+  return openNote.path;
+}
+
+/** Everything a row's step needs, read once per signal. */
+interface Job {
+  settings: GtdParaSettings;
+  dayPage: DayPageSettings;
+  path: string;
+  page: number;
+  date: string;
+  /** The signal stroke's pen-up time, for the timing log. */
+  at: number;
+}
+
+async function onSignal(entry: RecordEntry, cls: StrokeClass): Promise<void> {
+  const settings = await loadSettings();
+  if (!modulesOf(settings).dayPage || !entry.rect) {return;}
+  const dayPage = dayPageOf(settings);
+  const path = await currentNote();
+  if (!path || !isDayNotePath(path, `${INTERNAL_STORAGE}/${dayPage.folder}`)) {return;}
+  const date = await dateOfDayPage(path, entry.page);
+  if (!date) {return;}
+  const job: Job = {settings, dayPage, path, page: entry.page, date, at: entry.at};
+  if (cls === 'box') {await onBox(job, entry, entry.rect);}
+  else if (cls === 'gutterLine') {await onGutterLine(job, entry, entry.rect);}
+  else {await onDotStroke(job, entry.rect);}
+}
+
+/** The strokes the record holds for a page of a note. */
+function entriesOf(path: string, page: number): RecordEntry[] {
+  return record.strokesSince(path, page, 0);
+}
+
+function inkOf(job: Job, row: Row): PlacedStroke[] {
+  const placed = entriesOf(job.path, job.page).filter(e => e.rect).map(e => ({num: e.num, rect: e.rect!}));
+  if (row.kind === 'todo' && row.line !== null) {return gatherRow(row.line, placed);}
+  const band = slotBand(row.start ?? '', row.end ?? '');
+  return gatherSlot(band.top, band.bottom, placed);
+}
+
+async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
+  const line = lineOfBox(rect);
+  if (line === null) {return;}
+  const id = rowId('todo', job.date, line);
+  const existing = await getRow(job.path, id, job.date);
+  const fresh = {id, kind: 'todo' as const, notePath: job.path, page: job.page, date: job.date, line, start: null, end: null, commitNum: entry.num};
+  const ink = inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
+  log('dayPage: box', `line=${line}`, `ink=${ink.length}`, `recommit=${existing !== null}`);
+  await run(job, onCommit(existing, fresh, ink.length > 0));
+}
+
+async function onGutterLine(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
+  const times = gutterTimes(rect);
+  const earlier = (await rowsOfDay(job.path, job.date)).find(r => r.kind === 'meeting' && r.start && r.end && overlaps({start: r.start, end: r.end}, times)) ?? null;
+  const id = earlier?.id ?? rowId('meeting', job.date, times.start);
+  const fresh = {id, kind: 'meeting' as const, notePath: job.path, page: job.page, date: job.date, line: null, start: times.start, end: times.end, commitNum: entry.num};
+  const ink = inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
+  log('dayPage: gutter line', `ink=${ink.length}`, `recommit=${earlier !== null}`);
+  await run(job, onCommit(earlier, fresh, ink.length > 0));
+}
+
+async function onDotStroke(job: Job, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
+  const rows = await rowsOfDay(job.path, job.date);
+  let row: Row | null = null;
+  if (zoneOf(rect) === 'box') {
+    const line = lineOfBox(rect);
+    row = rows.find(r => r.kind === 'todo' && r.line === line) ?? null;
+  } else {
+    // A dot at the lower end of a gutter line: the meeting whose band holds it.
+    const y = (rect.top + rect.bottom) / 2;
+    row = rows.find(r => r.kind === 'meeting' && r.start && r.end && y >= yOfTime(r.start) && y <= yOfTime(r.end) + 24) ?? null;
+  }
+  if (!row) {return;}
+  log('dayPage: dot', row.kind, row.state);
+  await run(job, onDot(row, job.dayPage.replaceMode, inkOf(job, row).length > 0));
+}
+
+/** Executes a step's effects in order, storing the row after each; follow-up steps run the same way. */
+async function run(job: Job, step: Step): Promise<void> {
+  let row = step.row;
+  await putRow(row);
+  for (const effect of step.effects) {
+    try {
+      const next = await perform(job, row, effect);
+      if (next) {
+        await run(job, next);
+        return;
+      }
+    } catch (e) {
+      row = onFailed(row, errorMessage(e));
+      await putRow(row);
+      logWarn('dayPage: row failed', row.kind, effect.kind, errorMessage(e));
+      break;
+    }
+  }
+  await flushRecord();
+}
+
+/** One effect; returns the follow-up step when the effect moves the row on. */
+async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null> {
+  switch (effect.kind) {
+    case 'restyle':
+      await restyle(job, effect.num, effect.colour);
+      return null;
+    case 'recognise':
+      return recognise(job, row);
+    case 'file': {
+      const item = await fileRow(job.settings, row, effect.text);
+      log('dayPage: row filed', row.kind, `boxToFiledMs=${Date.now() - job.at}`);
+      return onFiled(row, item, job.dayPage.replaceMode);
+    }
+    case 'mark': {
+      const markId = await markRow(job, row);
+      await putRow({...row, markId});
+      return null;
+    }
+    case 'closeMark':
+    case 'replace':
+    case 'readBack':
+      // Replacing the ink, reading a written-back text box and closing a row's mark are the
+      // write window's and the replacement's work (§5, §6.2).
+      log('dayPage: left for the page writes', effect.kind);
+      return null;
+  }
+}
+
+async function restyle(job: Job, strokeNum: number, colour: keyof typeof PEN): Promise<void> {
+  if (!job.dayPage.colourFeedback) {return;}
+  const end = dayPageGate.begin();
+  try {
+    const error = await restyleStroke(job.path, job.page, strokeNum, PEN[colour], true);
+    if (error) {logWarn('dayPage: restyle failed', colour, error);}
+    else {log('dayPage: restyled', colour, `msSincePenUp=${Date.now() - job.at}`);}
+  } finally {
+    end();
+  }
+}
+
+function strokesOf(row: Row, nums: number[]): StoredStroke[] {
+  const wanted = new Set(nums);
+  return entriesOf(row.notePath, row.page)
+    .filter(e => wanted.has(e.num))
+    .map(e => storedStrokeOf(e, PAGE))
+    .filter((s): s is StoredStroke => s !== null);
+}
+
+async function recognise(job: Job, row: Row): Promise<Step> {
+  const ink = inkOf(job, row);
+  const nums = ink.map(s => s.num);
+  const strokes = strokesOf(row, nums);
+  const result = await recognizeStrokes(strokes, '', PAGE, job.page);
+  if (result.error) {throw new Error(`recognition: ${result.error}`);}
+  await loadLearnedFixes();
+  const {text, learnedFixes} = normaliseRowText(result.text, row.kind, currentKnownTagIndex([]), getLearnedFixesSync());
+  const tooLittle = isTooLittle(text, strokes.length);
+  log('dayPage: recognised', row.kind, `strokes=${strokes.length}`, `chars=${text.length}`, `learned=${learnedFixes}`, `tooLittle=${tooLittle}`, `ms=${result.ms}`);
+  return onRecognised(row, {text, inkNums: nums, tooLittle});
+}
+
+async function markRow(job: Job, row: Row): Promise<string> {
+  const strokes = strokesOf(row, row.inkNums);
+  const rects = entriesOf(row.notePath, row.page).filter(e => row.inkNums.includes(e.num) && e.rect).map(e => e.rect!);
+  const rect = rects.length
+    ? {left: Math.min(...rects.map(r => r.left)), top: Math.min(...rects.map(r => r.top)), right: Math.max(...rects.map(r => r.right)), bottom: Math.max(...rects.map(r => r.bottom))}
+    : null;
+  return createMarkFromStrokes({notePath: job.path, page: job.page, strokes, rect, pageSize: PAGE, source: {kind: 'day', date: job.date, rowId: row.id}});
+}
+
+/** Test-only: a fresh start - listener off, nothing noted, nothing remembered of any note. */
+export function __resetDayPageCapture(): void {
+  syncDayPageCapture(false);
+  record.clear();
+  openNote = null;
+  forgetRecord();
+  forgetDayPages();
+}

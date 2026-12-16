@@ -20,12 +20,14 @@ import type {ReplaceMode} from './dayPageSettings';
 export type RowKind = 'todo' | 'meeting';
 export type RowStateName = 'waiting' | 'received' | 'recognised' | 'tooLittle' | 'replaced' | 'failed';
 
-/** Where the row's item lives once filed: the data file and the line's own id within it. */
+/** Where the row's item lives once filed: its owner (a Project, an Area or the Inbox) and its text as written. */
 export interface ItemRef {
+  owner: 'project' | 'area' | 'inbox';
+  /** The owner's folder (the Inbox's folder for the Inbox). */
   path: string;
   kind: 'task' | 'meeting';
-  /** The line as written, to find it again (with its text, as `mutateEntry*` does). */
-  line: string;
+  /** The todo's text or the meeting's title as Kept wrote it, to find the line again. */
+  text: string;
 }
 
 export interface Row {
@@ -64,9 +66,9 @@ export interface Step {
   effects: Effect[];
 }
 
-/** The row id: a todo by its line, a meeting by its start, both on their page. */
-export function rowId(kind: RowKind, page: number, place: number | string): string {
-  return `${kind === 'todo' ? 'l' : 's'}${page}-${place}`;
+/** The row id: a todo by its line, a meeting by its start, both on their day (page numbers move, R2). */
+export function rowId(kind: RowKind, date: string, place: number | string): string {
+  return `${date}-${kind === 'todo' ? 'l' : 's'}${place}`;
 }
 
 /** A commit stroke landed: a new row, or a re-commit of `existing` (R10b). `hasInk`: the row has strokes. */

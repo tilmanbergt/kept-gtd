@@ -123,3 +123,24 @@ export async function replaceManaged(
   log('pageEdits: replaced', `page=${page}`, `deleted=${deleted}`, `inserted=${elements.length}`, inOpenNote ? 'open note' : 'file');
   return {deleted, inserted: elements.length};
 }
+
+/**
+ * Gives stroke `num` on `page` another pen colour (the day page's box feedback, §4 step 3): the
+ * user's own stroke, read from the page and modified; in the open note saved right after. Null
+ * when it worked, else why not. Never throws.
+ */
+export async function restyleStroke(path: string, page: number, num: number, penColor: number, inOpenNote: boolean): Promise<string | null> {
+  try {
+    const elements = (await getElements(page, path)) as unknown as SdkElement[];
+    const stroke = elements.find(el => el.numInPage === num);
+    if (!stroke?.stroke) {return 'stroke not found';}
+    if (stroke.stroke.penColor === penColor) {return null;}
+    stroke.stroke.penColor = penColor;
+    const {error} = await modifyElements(path, page, [stroke], inOpenNote);
+    if (error) {return error;}
+    if (inOpenNote && !(await saveNote())) {return 'save failed';}
+    return null;
+  } catch (e) {
+    return errorMessage(e);
+  }
+}

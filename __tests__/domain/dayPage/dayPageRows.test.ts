@@ -1,7 +1,7 @@
 import {onCommit, onDot, onFailed, onFiled, onMarkSaved, onRecognised, onReplaced, overlaps, Row, rowId} from '../../../src/domain/dayPage/rows';
 
-const fresh = {id: rowId('todo', 0, 3), kind: 'todo' as const, notePath: '/n.note', page: 0, date: '2026-12-15', line: 3, start: null, end: null, commitNum: 12};
-const item = {path: '/inbox.txt', kind: 'task' as const, line: '- [ ] Call Lena'};
+const fresh = {id: rowId('todo', '2026-12-15', 3), kind: 'todo' as const, notePath: '/n.note', page: 0, date: '2026-12-15', line: 3, start: null, end: null, commitNum: 12};
+const item = {owner: 'inbox' as const, path: '/Inbox', kind: 'task' as const, text: 'Call Lena'};
 
 function received(): Row {
   return onCommit(null, fresh, true).row;
@@ -64,6 +64,6 @@ describe('rows', () => {
   it('meetings overlap by their times', () => {
     expect(overlaps({start: '10:00', end: '11:00'}, {start: '10:30', end: '12:00'})).toBe(true);
     expect(overlaps({start: '10:00', end: '11:00'}, {start: '11:00', end: '12:00'})).toBe(false);
-    expect(rowId('meeting', 2, '10:00')).toBe('s2-10:00');
+    expect(rowId('meeting', '2026-12-15', '10:00')).toBe('2026-12-15-s10:00');
   });
 });

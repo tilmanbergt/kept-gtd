@@ -10,6 +10,8 @@ import { PluginManager } from 'sn-plugin-lib';
 import {ENGAGE_BUTTON_ID, LASSO_BUTTON_ID, MARK_BUTTON_ID, SIDEBAR_BUTTON_ID} from './src/domain/buttonIds';
 import {createMarkFromLasso, outcomeNeedsScreen, setMarkOutcome, trackMarkPress} from './src/storage/marks';
 import {loadSettings} from './src/storage/settingsStorage';
+import {syncDayPageCapture} from './src/storage/dayPage/capture';
+import {modulesOf} from './src/domain/features';
 import {log, logError} from './src/utils/log';
 import {setFileLogging} from './src/utils/logSink';
 
@@ -92,3 +94,9 @@ PluginManager.registerButtonListener({
     });
   },
 });
+
+// The day page's pen-up capture (docs/dev/history/technical-design-day-page.md §4): headless,
+// so it is registered here as well as by App - only while the Day page module is on.
+loadSettings()
+  .then(settings => syncDayPageCapture(modulesOf(settings).dayPage))
+  .catch(e => logError('index: day page capture not started', e instanceof Error ? e.message : String(e)));

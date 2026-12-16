@@ -96,6 +96,11 @@ export class PenUpRecord {
     return null;
   }
 
+  /** Forgets every entry (a new session of the module; tests). */
+  clear(): void {
+    this.entries = [];
+  }
+
   /** Pen strokes noted on this note and page from `from` (ms) on, oldest first. */
   strokesSince(notePath: string, page: number, from: number): RecordEntry[] {
     return this.entries.filter(entry => entry.kind !== 'trail' && entry.notePath === notePath && entry.page === page && entry.at >= from);

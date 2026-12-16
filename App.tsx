@@ -35,7 +35,7 @@ import {StatusProvider} from './src/ui/status/StatusProvider';
 import StatusFrame from './src/ui/status/StatusFrame';
 import {ENGAGE_BUTTON_ID, LASSO_BUTTON_ID, SIDEBAR_BUTTON_ID} from './src/domain/buttonIds';
 import {activeReviewSteps, isReviewOverdue} from './src/domain/reviewSteps';
-import {featuresOf} from './src/domain/features';
+import {featuresOf, modulesOf} from './src/domain/features';
 import {setFeatures, useFeatures} from './src/ui/featureStore';
 import {useWriteConflicts} from './src/ui/useWriteConflicts';
 import {useWhatsNewNotice} from './src/ui/useWhatsNewNotice';
@@ -59,6 +59,7 @@ import {loadSettings} from './src/storage/settingsStorage';
 import {FolderEntry, deleteTempTree, getPrivateTempDir, setOpenPathObserver} from './src/supernote/fileSystem';
 import {getCurrentNotePath, rememberLaunchNotePath} from './src/supernote/hostContext';
 import {refreshDayPageOnOpen} from './src/storage/dayPage/writeWindow';
+import {syncDayPageCapture} from './src/storage/dayPage/capture';
 import {appendDebugLogFile, writePerfTraceFile} from './src/supernote/diagnosticFiles';
 import {log, logError} from './src/utils/log';
 import {BUILD_INFO} from './src/generated/buildInfo';
@@ -338,6 +339,7 @@ function AppShell({onProfileSwitched}: {onProfileSwitched: () => void}): React.J
         perfEnable(loadedSettings.perfTracing === true);
         // Experimental switches + debug-log file (docs/dev/history/technical-design-about-debug-experimental.md).
         setFeatures(featuresOf(loadedSettings));
+        syncDayPageCapture(modulesOf(loadedSettings).dayPage);
         setActiveProfileId(loadedSettings.activeProfileId);
         setFileLogging(loadedSettings.debugLogging === true);
         setKeepTabsAlive(loadedSettings.keepTabsAlive !== false);

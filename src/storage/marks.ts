@@ -29,7 +29,7 @@ import {isEmptyLasso, readLasso} from '../supernote/lassoRead';
 import {setLassoBoxState} from '../supernote/lasso';
 import {changeMarkIcon, insertBookmark} from '../supernote/markIcons';
 import {getPrivateTempDir, moveFile, readTextFile} from '../supernote/fileSystem';
-import {collectOpenMarks, MARK_DATA_VERSION, markCreatedAt, markOwner, MarkScope, newMarkId, OpenMark, PxRect} from '../domain/marks';
+import {collectOpenMarks, MARK_DATA_VERSION, markCreatedAt, markOwner, MarkScope, MarkSource, newMarkId, OpenMark, PageSize, PxRect, StoredStroke} from '../domain/marks';
 import {RecognitionResult, recognizeStrokes} from '../supernote/strokeRecognition';
 import {Mark} from '../domain/types';
 import {log, logError, logWarn} from '../utils/log';
@@ -253,6 +253,48 @@ export async function createMarkFromLasso(now = new Date()): Promise<MarkOutcome
   } finally {
     running = false;
   }
+}
+
+/**
+ * A mark from strokes the plugin already has (docs/dev/history/technical-design-day-page.md §6.1):
+ * a light-grey day-page row. The same `## Marks` line and mark data as a lasso mark - version 2
+ * strokes, nothing recognised yet - without a picture and without a bookmark on the page; its
+ * `source` says which row it is. Throws when it could not be saved.
+ */
+export async function createMarkFromStrokes(input: {
+  notePath: string;
+  page: number;
+  strokes: StoredStroke[];
+  rect: PxRect | null;
+  pageSize: PageSize;
+  source: MarkSource;
+  now?: Date;
+}): Promise<string> {
+  const now = input.now ?? new Date();
+  const id = newMarkId(now);
+  await writeMarkData({
+    version: MARK_DATA_VERSION,
+    id,
+    path: input.notePath,
+    page: input.page,
+    rect: input.rect,
+    displaySize: null,
+    pageSize: input.pageSize,
+    textBoxText: '',
+    strokes: input.strokes,
+    icon: null,
+    recognizedText: '',
+    source: input.source,
+  });
+  try {
+    const ref = await ownerFor(input.notePath);
+    await addMarkLine(ref, {id, createdAt: markCreatedAt(now), notePath: markNotePathFor(ref, input.notePath), page: input.page, text: null});
+    log('marks: saved from strokes', id, ref.kind, `strokes=${input.strokes.length}`);
+  } catch (e) {
+    await deleteMarkData(id);
+    throw e;
+  }
+  return id;
 }
 
 /** "Try icon again" on the result screen: the mark is saved, only the bookmark is missing. */

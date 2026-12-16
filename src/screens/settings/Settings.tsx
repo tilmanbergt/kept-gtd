@@ -18,6 +18,7 @@
 import React, {useState} from 'react';
 import {ActivityIndicator, View} from 'react-native';
 import {featuresOf, Modules, modulesOf} from '../../domain/features';
+import {syncDayPageCapture} from '../../storage/dayPage/capture';
 import {dayPageOf, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import {FileFix, fileNameFixConfirmText, fileNameFixDoneText} from '../../domain/fileNameFix';
 import {GtdParaSettings} from '../../domain/settings';
@@ -199,6 +200,7 @@ export default function Settings({initialTab, onSwitchProfile, startSetup = fals
     const nextValues = {...values, modules: nextModules};
     setValues(v => ({...v, modules: nextModules}));
     setFeatures(featuresOf(nextValues));
+    if (key === 'dayPage') syncDayPageCapture(nextModules.dayPage);
     log('Settings: module switched', key, nextModules[key]);
     try {
       await patchSettings({modules: nextModules});
