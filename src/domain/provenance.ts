@@ -31,7 +31,7 @@
  *   thus a new table, and nothing has to be invalidated. A table whose list
  *   length differs from the one it was built for is rebuilt.
  */
-import {formatDayHeader} from './dateFormat';
+import {formatDate, formatDayHeader} from './dateFormat';
 import {stripAllTags} from './markdown';
 import {meetingDisplayTitle} from './meetingTracking';
 import {meetingPageKeyword, parseKeywordLeadingDate} from './sharedNotePages';
@@ -103,9 +103,20 @@ export function applySource(composedLine: string, key: string): string {
   return appendTaskFields(text, {...fields, source: key, meeting: null});
 }
 
-/** The note's name of a source key, for Quick Add's grey line and an unresolved source: `Ideas`. */
+// A day-page source (docs/dev/history/technical-design-day-page.md §3.4): the note's key, `@`, the day.
+const DAY_SOURCE_RE = /^(.+)@(\d{4}-\d{2}-\d{2})$/;
+
+/** A source key's note and, for a day-page source (`Days/Days 2026@2026-12-15`), its day. */
+export function splitSourceKey(key: string): {note: string; day: string | null} {
+  const m = DAY_SOURCE_RE.exec(key);
+  return m ? {note: m[1], day: m[2]} : {note: key, day: null};
+}
+
+/** The note's name of a source key, for Quick Add's grey line and an unresolved source: `Ideas`; a day page: `15.12. page`. */
 export function sourceName(key: string): string {
-  return key.slice(key.lastIndexOf('/') + 1);
+  const {note, day} = splitSourceKey(key);
+  if (day) return `${formatDate(day, day)} page`;
+  return note.slice(note.lastIndexOf('/') + 1);
 }
 
 /** Quick Add's grey line for a source: `↳ from Ideas`. */
@@ -130,10 +141,11 @@ export function resolveSource<E>(
   candidates: ReadonlyArray<SourceCandidate<E>>,
   noteRoot: string,
 ): {kind: 'todo'; entry: E} | {kind: 'file'; name: string} {
+  const note = splitSourceKey(key).note;
   for (const c of candidates) {
     if (!c.notePath) continue;
     const abs = c.notePath.startsWith('/') ? c.notePath : `${c.itemPath.replace(/\/+$/, '')}/${c.notePath}`;
-    if (sourceKey(abs, noteRoot) === key) return {kind: 'todo', entry: c.entry};
+    if (sourceKey(abs, noteRoot) === note) return {kind: 'todo', entry: c.entry};
   }
   return {kind: 'file', name: sourceName(key)};
 }

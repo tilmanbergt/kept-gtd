@@ -96,3 +96,15 @@ export function replaceTag(text: string, finding: Pick<TagFinding, 'start' | 'en
   const replacement = `#${to}`;
   return {text: text.slice(0, finding.start) + replacement + text.slice(finding.end), cursor: finding.start + replacement.length};
 }
+
+/**
+ * `text` with every learned correction applied, the silent part of the writing help for text
+ * no one is editing (the day page, technical-design-day-page.md §3.1): the same findings
+ * `checkTags` reports as `learned`, replaced from the end so earlier positions stay valid.
+ */
+export function applyLearnedFixes(text: string, index: KnownTagIndex, learned: ReadonlyMap<string, string>): {text: string; applied: number} {
+  const found = checkTags(text, null, index, new Set(), learned).filter(f => f.kind === 'learned');
+  let out = text;
+  for (const f of [...found].reverse()) out = replaceTag(out, f, f.suggestion ?? f.written).text;
+  return {text: out, applied: found.length};
+}

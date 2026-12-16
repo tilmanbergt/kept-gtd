@@ -110,3 +110,15 @@ export async function createDayPage(dayPage: Pick<DayPageSettings, 'folder'>, da
 export async function openDayPage(ref: DayPageRef): Promise<void> {
   await openPath(ref.path, ref.page);
 }
+
+/**
+ * Opens the day page a todo came from (`[source:: Days/Days 2026@2026-12-15]`, §3.4): the page with
+ * that day's keyword, else the note itself. Returns whether the day's page was found.
+ */
+export async function openDaySource(notePath: string, date: string): Promise<boolean> {
+  if (!(await fileExists(notePath))) {throw new Error(`${notePath.slice(notePath.lastIndexOf('/') + 1)} is not there any more.`);}
+  const page = (await dayPagesOf(notePath, true)).get(date);
+  await openPath(notePath, page ?? -1);
+  log('dayPage: source opened', `found=${page !== undefined}`);
+  return page !== undefined;
+}
