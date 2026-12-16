@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-303 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+311 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -729,6 +729,71 @@ Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
 - **And** switching it off hides the settings again
 
 Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
+
+### A row with a box becomes an Inbox todo from the day page, and the box turns black
+
+- **Given** today's page is open
+- **When** I write "Call Lena" on line 2 and draw a box in front of it
+- **Then** the Inbox has the todo with the day page as its source
+- **And** the box went dark grey, then black
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A row with a project or area abbreviation is filed there
+
+- **Given** today's page is open and Garden has the abbreviation GA
+- **When** I write "Buy bulbs #GA" and draw its box
+- **Then** Garden has the todo, without the abbreviation; the Inbox has nothing
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A gutter line makes a meeting at the snapped times, with no source
+
+- **Given** today's page is open
+- **When** I write "Sync Mieke" in the 14:00 slot and draw a gutter line from 14:00 to 15:30
+- **Then** the Inbox has the meeting from 14:00 to 15:30
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-meeting`
+
+### Too little read: the box turns light grey and the row waits as a mark in the Inbox tab
+
+- **Given** today's page is open
+- **When** I scribble six strokes that read as "o" and draw a box
+- **Then** nothing is filed, the box is light grey, and Daily's Inbox tab has a mark
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### A new box in a filed row updates its todo instead of adding a second
+
+- **Given** "Call Lena" on line 3 was filed
+- **When** I add "today" to the row and draw a box again
+- **Then** the one todo now reads "Call Lena today"
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### Strokes on a note that is no day page are left alone
+
+- **Given** Kept was opened from an ordinary note, with the Day page module on
+- **When** I write a row and draw a box where a day page has its margin
+- **Then** nothing is filed and no stroke changed
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md`
+
+### Colour feedback off: the todo is filed, no stroke is changed
+
+- **Given** today's page is open and Colour feedback is off
+- **When** I write a row and draw its box
+- **Then** it is filed and Kept modified nothing
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#settings`
+
+### Day page off: no pen-up listener, nothing filed
+
+- **Given** the module is off and the day note is open
+- **When** I write a row and draw its box
+- **Then** Kept is not listening and the Inbox is unchanged
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `features.md#experimental`
 
 ## Engage
 

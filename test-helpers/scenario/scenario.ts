@@ -18,6 +18,7 @@ import {clearPageIndex} from '../../src/storage/notebookPages';
 import {resetUpdatesForTests} from '../../src/storage/updates';
 import {forgetPermissionGrants} from '../../src/supernote/pluginPermissions';
 import {resetDevice} from '../fakeDevice/device';
+import {__resetDayPageCapture} from '../../src/storage/dayPage/capture';
 import {closeApp} from './app';
 
 export interface ScenarioMeta {
@@ -57,6 +58,7 @@ export async function freshDevice(): Promise<void> {
   clearPageIndex();
   resetUpdatesForTests();
   forgetPermissionGrants();
+  __resetDayPageCapture();
 }
 
 export function scenario(title: string, _meta: ScenarioMeta, body: () => void): void {

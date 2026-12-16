@@ -33,6 +33,36 @@ When you open Kept from the sidebar on a day page, Daily's pill turns into **‹
 
 Each time Kept opens over today's page, it rewrites the header, the meetings and the printed todos, so a meeting you moved in Kept moves on the page too. Past pages stay as they were.
 
+## Writing a todo
+
+Write the todo on one of the lines on the right, as you would anywhere. Then draw a small box in the margin at the left of that line: the box tells Kept to take the line. A line without a box stays a note and is never taken.
+
+Kept reads the line in the background - the pen is never blocked - and files the todo as [Quick Add](quick-add.md) would:
+
+- a tag with an [abbreviation](projects-and-areas.md#abbreviations) (`#GA`) files it to that Project or Area, and the abbreviation is left out of the todo;
+- without one, it goes to the [Inbox](daily.md#the-inbox);
+- other tags stay as written, also ones Kept doesn't know yet. Spaces after `#` are closed up, and the tag corrections you taught Kept in Quick Add are applied.
+
+The todo remembers the day page as where it comes from: its card shows "↳ from 15.12. page" (see [the grey line](quick-add.md#the-grey-line-where-a-todo-comes-from)), and a tap on it opens that page.
+
+To change a filed line, erase the box, change the writing and draw the box again: Kept reads the whole line again and changes the same todo instead of adding a second one.
+
+Drawn the box before writing? A box on an empty line waits; once the line is written, a small dot inside the box takes it.
+
+## Writing a meeting
+
+Write the meeting's title in the hour on the left where it starts. Then draw a straight line down the narrow gutter beside the hours, from the start to the end. The line is the time: it is rounded to quarter hours, and Kept reads no digits. The meeting goes to the Inbox, or to the Project or Area its abbreviation names. A new gutter line beside an existing meeting changes that meeting.
+
+## Colours of the box
+
+Kept shows what happened by the colour of the box (or gutter line) you drew - your own stroke changes colour, nothing is added:
+
+- *dark grey*: received, Kept is reading the line (a few seconds);
+- *black*: read and filed - the todo or meeting is in Kept's files;
+- *light grey*: Kept could read almost nothing (nothing, or under 3 characters for a line with more than 5 strokes). Nothing is filed and your writing stays. The line waits as a [mark](lasso.md#processing-marks) in [Daily](daily.md)'s Inbox tab, where you type what it says; or erase the box, write more clearly and draw it again.
+
+With **Colour feedback** off in [the settings](day-page.md#settings), Kept changes none of your strokes; it still files what it reads.
+
 ## Settings
 
 While the Day page is on, [Settings → Features](settings.md#features) shows its settings on the right:
@@ -40,5 +70,5 @@ While the Day page is on, [Settings → Features](settings.md#features) shows it
 - **Folder of the yearly notes**: a folder inside `Note`, `Note/Days` unless you change it. **Save** stores it; existing notes don't move.
 - **Replace handwriting with text**: when Kept puts typed text in place of a handwritten line - **On a dot**, **Immediately** or **When Kept opens**.
 - **Todos printed on the page**: 0 to 5.
-- **Colour feedback**: Kept shows the state of a line by the colour of its box. Off: Kept changes none of your strokes.
+- **Colour feedback**: Kept shows the state of a line by [the colour of its box](day-page.md#colours-of-the-box). Off: Kept changes none of your strokes.
 - **Redraw template**: draws the day template in `MyStyle/kept-gtd` again, for example after you deleted it.

@@ -339,3 +339,23 @@ Stage A (A1-A6):
   from 27 to 28 rows (~1140 of ~1243 dp).
 - **Files.** No format change in stage A: settings gain `dayPage` and `modules.dayPage` with
   defaults; nothing is written to data files.
+
+Stage B (B1-B4):
+
+- **Rows are keyed by day, not page** (`rowId(kind, date, place)`): page numbers move when an
+  earlier day's page is inserted. A row's item is found again by its owner and its text as Kept
+  wrote it (`ItemRef`), the way `mutateEntry*` finds entries.
+- **A box on an empty line waits** (state `waiting`); a dot in it commits once the line has ink.
+  The design's "box before text" case is covered this way and by gathering by place, not time.
+- **Strokes come from the in-memory pen-up record**, tied to their note by a job that asks the
+  open note once per life event. Ink written before the process started (S4, after a reboot) is
+  not known to a box drawn later; such a row reads as too little or empty. Checked on the device.
+- **No abbreviation index file (D3).** Filing builds the cache when it is missing (once per
+  process) and reads the target file fresh before writing, so writes build on what is on disk.
+  Without Kept's view no conflict question can be shown: `askWriteConflict` then keeps the file,
+  the row fails and is retried by the write window (D2).
+- **Learned tag fixes** are applied through a new pure `applyLearnedFixes` in
+  `domain/writing/tagCheck.ts` - the same findings Quick Add applies visibly.
+- **Restyle** reads the page's elements, changes the stroke's pen colour, modifies page-level and
+  saves, inside the page-write gate; `colourFeedback: false` skips every restyle.
+- **`closeMark`, `replace` and `readBack`** effects are logged and left for stage C.
