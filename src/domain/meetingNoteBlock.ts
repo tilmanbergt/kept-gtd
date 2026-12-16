@@ -7,6 +7,7 @@
  * note-creation context, not just meetings. technical-design-note-templates.md
  * §4/§8 names `domain/notePieceBlock.ts` as the intended name.
  */
+import {isManaged} from './managedElements';
 import {activeLineEstimator} from './textLineEstimator';
 
 /**
@@ -62,7 +63,7 @@ export function isNoteTemplateManagedElement(userData: string | null | undefined
     userData === MEETING_NOTE_BLOCK_USERDATA ||
     userData === NOTE_LINK_USERDATA ||
     userData === NOTE_HEADING_USERDATA ||
-    userData.startsWith(NOTE_PIECE_USERDATA_PREFIX)
+    isManaged(userData, NOTE_PIECE_USERDATA_PREFIX)
   );
 }
 

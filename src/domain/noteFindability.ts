@@ -25,8 +25,8 @@ export interface PageElementInfo {
 /**
  * The `numInPage`s to delete before a page is written again, ascending:
  *
- * - every element gtdpara wrote (`isNoteTemplateManagedElement`: textboxes,
- *   links, legacy blocks, our title marker);
+ * - every element gtdpara wrote (`isOurs`, by default `isNoteTemplateManagedElement`:
+ *   textboxes, links, legacy blocks, our title marker; the day page passes its own marker);
  * - every other title element whose `controlTrailNums` point only at
  *   elements of the first kind - a title the user put on one of our textboxes
  *   by hand goes with that textbox, so no title is left pointing at nothing.
@@ -34,8 +34,11 @@ export interface PageElementInfo {
  * Titles on the user's own strokes or textboxes, and titles that cover ours
  * and the user's together, are kept.
  */
-export function staleManagedNums(elements: readonly PageElementInfo[]): number[] {
-  const managed = new Set(elements.filter(el => isNoteTemplateManagedElement(el.userData)).map(el => el.numInPage));
+export function staleManagedNums(
+  elements: readonly PageElementInfo[],
+  isOurs: (userData: string | null | undefined) => boolean = isNoteTemplateManagedElement,
+): number[] {
+  const managed = new Set(elements.filter(el => isOurs(el.userData)).map(el => el.numInPage));
   const stale = new Set(managed);
   for (const el of elements) {
     if (el.type !== TITLE_ELEMENT_TYPE || stale.has(el.numInPage)) continue;

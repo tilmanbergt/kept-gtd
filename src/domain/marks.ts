@@ -10,6 +10,7 @@
 import {Destination} from './destination';
 import {findEnclosingItem, ResolvedParaPaths} from './settings';
 import {Mark} from './types';
+import {isManaged} from './managedElements';
 
 // ---------------------------------------------------------------------------
 // Ids and times
@@ -242,8 +243,8 @@ export function markDoneUserData(id: string): string {
 
 /** 'gtdpara:mark:<id>[:done]' -> {id, done}; anything else -> null. */
 export function parseMarkUserData(value: unknown): {id: string; done: boolean} | null {
-  if (typeof value !== 'string' || !value.startsWith(MARK_USERDATA_PREFIX)) {return null;}
-  let rest = value.slice(MARK_USERDATA_PREFIX.length);
+  if (!isManaged(value, MARK_USERDATA_PREFIX)) {return null;}
+  let rest = (value as string).slice(MARK_USERDATA_PREFIX.length);
   const done = rest.endsWith(DONE_SUFFIX);
   if (done) {rest = rest.slice(0, -DONE_SUFFIX.length);}
   return rest ? {id: rest, done} : null;

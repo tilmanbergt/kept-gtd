@@ -287,6 +287,24 @@
       ]
     },
     {
+      "id": "day-page",
+      "name": "Day page (experimental)",
+      "help": [],
+      "tests": [
+        "__tests__/**/*{dayPage,DayPage,penUp,hostQueue,pageWriteGate,penCoordinates}*",
+        "__tests__/domain/managedElements.test.ts",
+        "__tests__/supernote/pageEdits.test.ts"
+      ],
+      "sources": [
+        "src/domain/dayPage/**",
+        "src/storage/dayPage/**",
+        "src/ui/dayPage/**",
+        "src/domain/{managedElements,hostQueue,penCoordinates,penUpRecord,pageWriteGate}.ts",
+        "src/supernote/{pageEdits,penUpListener,penUpStrokeRead,dayTemplateNative}.ts",
+        "src/screens/settings/DayPageSection.tsx"
+      ]
+    },
+    {
       "id": "foundation",
       "name": "Foundation: shared UI, utils, device wrappers, App shell",
       "help": [],
