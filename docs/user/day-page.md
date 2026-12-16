@@ -52,7 +52,7 @@ Kept reads the line in the background - the pen is never blocked - and files the
 
 The todo remembers the day page as where it comes from: its card shows "↳ from 15.12. page" (see [the grey line](quick-add.md#the-grey-line-where-a-todo-comes-from)), and a tap on it opens that page.
 
-To change a filed line, erase the box, change the writing and draw the box again: Kept reads the whole line again and changes the same todo instead of adding a second one.
+To change a filed line, erase the box, change the writing and draw the box again: Kept reads the whole line again and changes the same todo instead of adding a second one. An abbreviation you add then moves the todo to that Project or Area.
 
 Drawn the box before writing? A box on an empty line waits; once the line is written, a small dot inside the box takes it.
 
@@ -72,7 +72,7 @@ With **Colour feedback** off in [the settings](day-page.md#settings), Kept chang
 
 ## Replacing the handwriting
 
-Once a line is filed, Kept can put typed text in its place: your handwriting of that line goes, a text box with the todo (or the meeting with its times) takes its place, and the box gets a tick. When that happens is set under **Replace handwriting with text** in [the settings](day-page.md#settings):
+Once a line is filed, Kept can put typed text in its place: your handwriting of that line, the box you drew and the dot go, and a text box takes their place - a todo written like the printed todos (`☐ Call Lena`, the `☐` where your box was; the todo stays open), a meeting with its times beside its gutter line. When that happens is set under **Replace handwriting with text** in [the settings](day-page.md#settings):
 
 - **On a dot** (the default): put a small dot inside the black box (for a meeting, at the lower end of its gutter line).
 - **Immediately**: as soon as the line is filed.
@@ -80,7 +80,7 @@ Once a line is filed, Kept can put typed text in its place: your handwriting of 
 
 A dot in a light-grey box does nothing; a line that wasn't read stays handwriting.
 
-The text box is yours to correct: change its text in the note, then put a dot in the ticked box, and Kept changes the todo or meeting to match - in the place where it is now. Without a dot, the edit is taken the next time Kept opens over the page. If the todo was changed in Kept as well since, Kept's version wins: the text box is written again and the status line says "1 edit on the page not taken: changed in Kept".
+The text box is yours to correct: change its text in the note, then put a dot in the margin in front of it (for a meeting, at the lower end of its gutter line), and Kept changes the todo or meeting to match (an abbreviation you add moves it there). Without a dot, the edit is taken the next time Kept opens over the page. If the todo was changed in Kept as well since, Kept's version wins: the text box is written again and the status line says "1 edit on the page not taken: changed in Kept".
 
 ## Settings
 

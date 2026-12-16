@@ -1,5 +1,5 @@
 import {dateOfDayKeyword, dayKeyword, dayNoteName, daySourceKey, isDayNotePath, yearOf} from '../../../src/domain/dayPage/pageRef';
-import {headerText, printedTodos, refreshedText} from '../../../src/domain/dayPage/printed';
+import {headerText, meetingsToPrint, printedTodos, refreshedText} from '../../../src/domain/dayPage/printed';
 
 describe('day page names', () => {
   it('builds and reads the page keyword', () => {
@@ -38,5 +38,13 @@ describe('printed todos', () => {
     expect(headerText('2026-12-15')).toBe('Tue 15 Dec 2026 · Week 51');
     expect(headerText('2027-01-01')).toBe('Fri 1 Jan 2027 · Week 53');
     expect(refreshedText(new Date(2026, 11, 15, 9, 5))).toBe('Refreshed 9:05');
+  });
+});
+
+describe('meetingsToPrint', () => {
+  it('leaves out meetings that start where a row on the page wrote one', () => {
+    const meetings = [{start: '09:00', title: 'Standup'}, {start: '14:00', title: 'Sync'}];
+    expect(meetingsToPrint(meetings, ['14:00'])).toEqual([{start: '09:00', title: 'Standup'}]);
+    expect(meetingsToPrint(meetings, [])).toEqual(meetings);
   });
 });

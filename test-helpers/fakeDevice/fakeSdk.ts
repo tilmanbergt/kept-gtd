@@ -90,6 +90,8 @@ export class FakeSdk {
   saves = 0;
   /** When set, the next page-level or file-level modify fails with this error. */
   failNextModify: string | null = null;
+  /** NOTE announcing each stroke twice: 'same' with the same uuid, 'fresh' with a new one (as after a change). */
+  repeatPenUps: 'same' | 'fresh' | null = null;
   private elementCount = 0;
   private buttonListener: ((event: {id: number}) => void) | null = null;
 
@@ -158,9 +160,16 @@ export class FakeSdk {
       );
       numbers.push(num);
       this.pen.note(uuid, stroke);
-      this.pen.emitPenUp([
-        {uuid, numInPage: num, pageNum: page, type, layerNum: 0, recognizeResult, maxX: EMR_MAX_X, maxY: EMR_MAX_Y, thickness, status: 0, stroke: {penColor, penType: 10}},
-      ]);
+      const announce = (id: string) =>
+        this.pen.emitPenUp([
+          {uuid: id, numInPage: num, pageNum: page, type, layerNum: 0, recognizeResult, maxX: EMR_MAX_X, maxY: EMR_MAX_Y, thickness, status: 0, stroke: {penColor, penType: 10}},
+        ]);
+      announce(uuid);
+      if (this.repeatPenUps) {
+        const again = this.repeatPenUps === 'same' ? uuid : `${uuid}-again`;
+        if (again !== uuid) this.pen.note(again, stroke);
+        announce(again);
+      }
     }
     return numbers;
   }

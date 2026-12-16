@@ -5,7 +5,7 @@ import {openApp, reopenApp, tap, tapTab, expectShows} from '../../test-helpers/s
 import {fixedClock} from '../../test-helpers/scenario/clock';
 import {areaFile, dataFile, fileText, INBOX_FILE, loggedErrors, putFile, sectionLines} from '../../test-helpers/scenario/files';
 import {and, given, scenario, then, when} from '../../test-helpers/scenario/scenario';
-import {boxStroke, DAYS_NOTE, gutterStroke, lastColourOf, rowStrokes, slotStrokes, write} from '../../test-helpers/scenario/dayPagePen';
+import {boxStroke, DAYS_NOTE, drain, gutterStroke, lastColourOf, rowStrokes, slotStrokes, write} from '../../test-helpers/scenario/dayPagePen';
 
 // Writing on the day page (docs/dev/history/technical-design-day-page.md §4, §9; R7-R13, R18, R19).
 const DESIGN = 'technical-design-day-page.md';
@@ -160,5 +160,72 @@ scenario('A todo from the day page opens its page from its card', {feature: 'Day
   });
   then('the day note opens at that page', () => {
     expect(device().sdk.opened[device().sdk.opened.length - 1]).toEqual({path: DAYS_NOTE, page: 0});
+  });
+});
+
+for (const repeat of ['same', 'fresh'] as const) {
+  scenario(`A stroke NOTE announces twice (${repeat === 'same' ? 'same' : 'new'} id) is committed once: the box goes dark grey and black only once`, {feature: 'Day page', design: DESIGN, help: 'day-page.md#colours-of-the-box'}, () => {
+    given('today\'s page is open and NOTE announces every stroke twice', async () => {
+      await onTodaysPage();
+      device().sdk.repeatPenUps = repeat;
+    });
+    let box = 0;
+    when('I write "Call Lena" and draw its box', async () => {
+      await write(0, rowStrokes(2, ['Call', 'Lena']));
+      [box] = await write(0, [boxStroke(2)]);
+    });
+    then('one todo, and the box changed colour twice in all: dark grey, then black', () => {
+      expect(sectionLines(INBOX_FILE, 'Tasks')).toHaveLength(1);
+      expect(device().sdk.modifications.filter(m => m.num === box).map(m => m.penColor)).toEqual([PEN.darkGrey, PEN.black]);
+      expect(device().sdk.pen.recognitions).toHaveLength(1);
+    });
+  });
+}
+
+scenario('A meeting written on the page is not printed over it again when Kept opens', {feature: 'Day page', design: DESIGN, help: 'day-page.md#back-to-the-page'}, () => {
+  given('"Sync Mieke" was written in the 14:00 slot with a gutter line and filed', async () => {
+    await onTodaysPage();
+    await write(0, slotStrokes('14:00', ['Sync', 'Mieke']));
+    await write(0, [gutterStroke('14:00', '15:30')]);
+  });
+  when('I open Kept from the day page', async () => {
+    await reopenApp({fromNote: DAYS_NOTE});
+    await drain();
+  });
+  then('the page has no printed text for that meeting', () => {
+    expect(sectionLines(INBOX_FILE, 'Meetings')).toHaveLength(1);
+    expect(device().sdk.pageElements(DAYS_NOTE, 0).filter(el => (el.userData ?? '').startsWith('kept:day:print:meeting'))).toEqual([]);
+  });
+});
+
+scenario('An abbreviation added when the row is boxed again moves the todo there, without the tag', {feature: 'Day page', design: DESIGN, help: 'day-page.md#writing-a-todo'}, () => {
+  given('"Buy bulbs" was filed to the Inbox', async () => {
+    await onTodaysPage();
+    await write(0, rowStrokes(4, ['Buy', 'bulbs']));
+    await write(0, [boxStroke(4)]);
+  });
+  when('I add "#GA" and draw the box again', async () => {
+    device().sdk.pen.recognitionOverride = 'Buy bulbs #GA';
+    await write(0, [boxStroke(4, 6)]);
+  });
+  then('the todo is in Garden, without "#GA", and no longer in the Inbox', () => {
+    expect(sectionLines(areaFile('Garden'), 'Tasks')).toEqual([expect.stringMatching(/^- \[ \] Buy bulbs \[created:: 2026-12-15\] \[source:: Days\/Days 2026@2026-12-15\]$/)]);
+    expect(sectionLines(INBOX_FILE, 'Tasks')).toEqual([]);
+  });
+});
+
+scenario('A meeting whose abbreviation was read only on a second gutter line moves to that area, without the tag', {feature: 'Day page', design: DESIGN, help: 'day-page.md#writing-a-meeting'}, () => {
+  given('"Geb. Ax" was filed to the Inbox from 14:00 to 15:30', async () => {
+    await onTodaysPage();
+    await write(0, slotStrokes('14:00', ['Geb.', 'Ax']));
+    await write(0, [gutterStroke('14:00', '15:30')]);
+  });
+  when('I add "#GA" in front and draw the gutter line again', async () => {
+    device().sdk.pen.recognitionOverride = '#GA Geb. Ax';
+    await write(0, [{...gutterStroke('14:00', '15:30'), points: gutterStroke('14:00', '15:30').points.map(p => ({x: p.x + 6, y: p.y}))}]);
+  });
+  then('Garden has the meeting titled "Geb. Ax"; the Inbox has none', () => {
+    expect(sectionLines(areaFile('Garden'), 'Meetings')).toEqual(['- 2026-12-15 14:00-15:30 Geb. Ax']);
+    expect(sectionLines(INBOX_FILE, 'Meetings')).toEqual([]);
   });
 });

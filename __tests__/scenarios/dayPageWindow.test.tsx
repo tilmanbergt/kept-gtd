@@ -33,7 +33,7 @@ scenario('Replace "when Kept opens": the handwriting is replaced the next time K
   });
   when('I open Kept from the day page', openKeptOverThePage);
   then('the row is a text box now', () => {
-    expect(rowBox(0, ROW)?.textBox?.textContentFull).toBe('Call Lena');
+    expect(rowBox(0, ROW)?.textBox?.textContentFull).toBe('☐ Call Lena');
   });
 });
 
@@ -69,7 +69,7 @@ scenario('An edit on the page after the todo changed in Kept: Kept\'s text goes 
   });
   then('the todo keeps Kept\'s text and the text box shows it again', () => {
     expect(sectionLines(INBOX_FILE, 'Tasks')).toEqual([expect.stringMatching(/^- \[ \] Ring Lena /)]);
-    expect(rowBox(0, ROW)?.textBox?.textContentFull).toBe('Ring Lena');
+    expect(rowBox(0, ROW)?.textBox?.textContentFull).toBe('☐ Ring Lena');
   });
   and('the status line says the edit was not taken', () => expectShows('1 edit on the page not taken: changed in Kept'));
 });

@@ -362,14 +362,19 @@ Stage B (B1-B4):
 
 Stage C (C1-C3):
 
-- **Replacement** (§5.1) deletes the row's ink and the dot by place (`pageEdits.replaceStrokes`:
-  save, delete page-level, insert, save) and inserts an editable text box (`kept:day:row:<id>`,
-  font 30; a meeting's text starts with its times) and, for a todo, a tick polygon from
-  `checkPolygon` over the box (`kept:day:tick:<id>`). Text boxes are rewritten by their exact
-  marker: one row's id can start another's (`…-l1`, `…-l12`).
-- **A re-commit or a page edit updates the item where it is** (`mutateEntry*`, as §3.2 says). An
-  abbreviation added later does not move the item to that Project or Area; the abbreviation of
-  the item's own place is still left out.
+- **Replacement** (§5.1) deletes the row's ink, the dot and - for a todo - the box the user drew,
+  by place (`pageEdits.replaceStrokes`: save, delete page-level, insert, save), and inserts one
+  editable text box (`kept:day:row:<id>`, font 30). A todo's text is written like the printed
+  todos, `☐ Call Lena`, from the box margin on; a meeting's starts with its times and keeps its
+  gutter line. No tick (the design's tick polygon was dropped on the device test: a tick reads as
+  "done"). Read back, a leading `☐` is ignored; a dot in the margin in front of the text box reads
+  it again. Text boxes are rewritten by their exact marker: one row's id can start another's
+  (`…-l1`, `…-l12`).
+- **A re-commit or a page edit updates the item** (`mutateEntry*`, as §3.2 says), and when its
+  text now names another Project or Area by abbreviation, moves it there (`entryMove`'s
+  `moveTask`/`moveMeeting`, abbreviation left out). Without a screen nothing can be confirmed: an
+  item with a note of its own is then not moved but updated where it is (found on the device: a
+  meeting whose `#FAM` was read only on the second commit stayed in the Inbox with the tag).
 - **Kept wins (R17).** An edit is taken while the item still reads as Kept wrote it. Otherwise
   the write window looks up Kept's version - a todo by its day source among the todos no other
   row of that day holds, a meeting by its day and start - and writes it into the box; when that
@@ -410,3 +415,12 @@ After review:
   end, else its end time).
 - **PRIVACY.md** describes the day page: its notes and template, pen-up capture, the private record
   and that it is the one place Kept changes handwriting (colours, replacement).
+
+After device stop 2:
+
+- **One commit per stroke.** NOTE can announce a stroke more than once; capture ignores a pen-up
+  whose uuid it has seen, and a box or gutter line with the row's own commit number at the same
+  place (within `SAME_STROKE_PX`) - the box went dark grey and black twice on the device.
+- **Meetings written on the page are not printed** on it again: the printed meetings leave out
+  those starting where a meeting row of that page was filed (`meetingsToPrint`); a meeting moved
+  in Kept since is printed at its new time.

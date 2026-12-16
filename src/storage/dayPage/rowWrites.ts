@@ -1,15 +1,17 @@
 /**
  * Kept's writes for a day-page row (docs/dev/history/technical-design-day-page.md §5.1, R9, R9a,
- * R13, R17): the row's ink (and the dot) replaced by a typed text box - with a tick in a todo's
- * box - and that text box read back. Elements carry `kept:day:row:<id>` and `kept:day:tick:<id>`.
- * Only in the note open in NOTE (page-level calls); the caller holds the page-write gate.
+ * R13, R17): the row's ink, the box the user drew and the dot replaced by one typed text box -
+ * a todo written as the printed todos are (`☐ Call Lena`, from the box margin on), a meeting with
+ * its times - and that text box read back. No tick: the todo isn't done. The element carries
+ * `kept:day:row:<id>`. Only in the note open in NOTE (page-level calls); the caller holds the
+ * page-write gate.
  */
-import {lineTextRect, slotBand, SLOTS} from '../../domain/dayPage/layout';
+import {BOX_MARGIN, lineTextRect, slotBand, SLOTS} from '../../domain/dayPage/layout';
 import type {Row} from '../../domain/dayPage/rows';
 import {formatTimeSpan} from '../../domain/dateFormat';
 import {managedUserData, parseManagedUserData} from '../../domain/managedElements';
-import {checkPolygon, PxRect} from '../../domain/marks';
-import {buildPolygonElement, buildTextboxElement} from '../../supernote/noteElements';
+import {PxRect} from '../../domain/marks';
+import {buildTextboxElement} from '../../supernote/noteElements';
 import {Element, getElements} from '../../supernote/noteFileApi';
 import {deleteManaged, replaceStrokes, saveNote} from '../../supernote/pageEdits';
 import {log} from '../../utils/log';
@@ -17,37 +19,32 @@ import {log} from '../../utils/log';
 /** The marker of a row's text box and tick. */
 export const ROW_PREFIX = 'kept:day:';
 const ROW_FONT = 30;
-const TICK_PEN = {penColor: 0x00, penType: 10, penWidth: 300};
+/** A todo's open box, as the printed todos show it. */
+const OPEN_BOX = '☐ ';
 
 /** The text a row's box shows: a todo as filed, a meeting with its times. */
 export function rowBoxText(row: Row, text: string): string {
-  return row.kind === 'meeting' ? `${formatTimeSpan(row.start ?? '', row.end ?? '')} ${text}` : text;
+  return row.kind === 'meeting' ? `${formatTimeSpan(row.start ?? '', row.end ?? '')} ${text}` : `${OPEN_BOX}${text}`;
 }
 
 /** Where a row's text box goes. */
 function boxRect(row: Row): {x: number; y: number; width: number; height: number} {
   if (row.kind === 'todo' && row.line !== null) {
+    // From the box margin on: the typed `☐` stands where the drawn box was.
     const r = lineTextRect(row.line);
-    return {x: r.left + 8, y: r.top + 14, width: r.right - r.left - 16, height: r.bottom - r.top - 20};
+    return {x: BOX_MARGIN.left + 8, y: r.top + 14, width: r.right - BOX_MARGIN.left - 16, height: r.bottom - r.top - 20};
   }
   const band = slotBand(row.start ?? '', row.end ?? '');
   return {x: SLOTS.left + 8, y: band.top + 4, width: SLOTS.right - SLOTS.left - 16, height: Math.max(40, band.bottom - band.top - 8)};
 }
 
-async function rowElements(row: Row, page: number, text: string, commitRect: PxRect | null): Promise<Element[]> {
-  const elements: Element[] = [
-    await buildTextboxElement({text: rowBoxText(row, text), ...boxRect(row), fontSize: ROW_FONT, userData: managedUserData(ROW_PREFIX, 'row', row.id), pageNum: page, editable: true}),
-  ];
-  if (row.kind === 'todo' && commitRect) {
-    elements.push(await buildPolygonElement({points: checkPolygon(commitRect), userData: managedUserData(ROW_PREFIX, 'tick', row.id), pageNum: page, pen: TICK_PEN}));
-  }
-  return elements;
+function rowElement(row: Row, page: number, text: string): Promise<Element> {
+  return buildTextboxElement({text: rowBoxText(row, text), ...boxRect(row), fontSize: ROW_FONT, userData: managedUserData(ROW_PREFIX, 'row', row.id), pageNum: page, editable: true});
 }
 
-/** Replaces the strokes at `rects` (the row's ink, the dot) by the row's text box and tick. */
-export async function replaceRow(row: Row, page: number, path: string, rects: PxRect[], commitRect: PxRect | null): Promise<number> {
-  const elements = await rowElements(row, page, row.text ?? '', commitRect);
-  const {deleted} = await replaceStrokes(page, path, rects, elements);
+/** Replaces the strokes at `rects` (the row's ink, the drawn box, the dot) by the row's text box. */
+export async function replaceRow(row: Row, page: number, path: string, rects: PxRect[]): Promise<number> {
+  const {deleted} = await replaceStrokes(page, path, rects, [await rowElement(row, page, row.text ?? '')]);
   log('dayPage: row replaced', row.kind, `deleted=${deleted}`);
   return deleted;
 }
@@ -62,12 +59,12 @@ export async function readRowBox(row: Row, page: number, path: string): Promise<
   const text = box?.textBox?.textContentFull;
   if (typeof text !== 'string') {return null;}
   const plain = text.replace(/\s+/g, ' ').trim();
-  return row.kind === 'meeting' ? plain.replace(/^\d{1,2}:\d{2}(\s*[–-]\s*\d{1,2}:\d{2})?\s*/, '') : plain;
+  return row.kind === 'meeting' ? plain.replace(/^\d{1,2}:\d{2}(\s*[–-]\s*\d{1,2}:\d{2})?\s*/, '') : plain.replace(/^[☐☑✓]\s*/, '');
 }
 
-/** Writes `text` into the row's text box again (Kept wins, R17); the tick stays. */
+/** Writes `text` into the row's text box again (Kept wins, R17). */
 export async function rewriteRowBox(row: Row, page: number, path: string, text: string): Promise<void> {
-  const box = await buildTextboxElement({text: rowBoxText(row, text), ...boxRect(row), fontSize: ROW_FONT, userData: managedUserData(ROW_PREFIX, 'row', row.id), pageNum: page, editable: true});
+  const box = await rowElement(row, page, text);
   // By its exact marker: one row's id can start another's (`…-l1`, `…-l12`).
   const marker = managedUserData(ROW_PREFIX, 'row', row.id);
   await saveNote();

@@ -51,6 +51,8 @@ const SHAPE_TYPE = 700;
 const DOT_REACH = 30;
 
 const record = new PenUpRecord();
+/** Pen-ups ignored as repeats, for the log. */
+const counts = {repeated: 0, sameCommit: 0};
 const queue = new HostQueue((label, error) => logError('dayPage: job failed', label, errorMessage(error)));
 /** Held by every page edit of the day page (capture jobs and the write window). */
 export const dayPageGate = new PageWriteGate();
@@ -89,11 +91,24 @@ function onLife(): void {
   queue.queue('flush', flushRecord);
 }
 
+/** Strokes already noted, by uuid: NOTE can announce a stroke more than once (R19: one commit per stroke). */
+const seen = new Set<string>();
+const SEEN_MAX = 2000;
+
 function onPenUp(payload: unknown, at: number): void {
   for (const item of payloadItems(payload)) {
     const page = num(item.pageNum);
     const number = num(item.numInPage);
     if (page === null || number === null) {continue;}
+    const id = typeof item.uuid === 'string' ? item.uuid : null;
+    if (id) {
+      if (seen.has(id)) {
+        counts.repeated += 1;
+        continue;
+      }
+      if (seen.size >= SEEN_MAX) {seen.clear();}
+      seen.add(id);
+    }
     const type = num(item.type);
     const thickness = num(item.thickness);
     const kind = kindOf(type, thickness);
@@ -198,11 +213,25 @@ async function inkOf(job: Job, row: Row): Promise<PlacedStroke[]> {
   return ink.filter(s => onPage.some(r => sameStroke(r, s.rect)));
 }
 
+/**
+ * The row's own commit stroke announced again (a repeat, or after Kept changed its colour) - not a
+ * new box: same number and same place. A box drawn again is a new stroke with a new number.
+ */
+function isSameCommit(row: Row, entry: RecordEntry): boolean {
+  if (row.commitNum !== entry.num || !entry.rect) {return false;}
+  const commit = entriesOf(row.notePath, row.page).filter(e => e.num === row.commitNum && e !== entry).pop();
+  if (!commit?.rect || !sameStroke(commit.rect, entry.rect)) {return false;}
+  counts.sameCommit += 1;
+  log('dayPage: commit stroke again, ignored', row.kind, `repeated=${counts.repeated}`, `sameCommit=${counts.sameCommit}`);
+  return true;
+}
+
 async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
   const line = lineOfBox(rect);
   if (line === null) {return;}
   const id = rowId('todo', job.date, line);
   const existing = await getRow(job.path, id, job.date);
+  if (existing && isSameCommit(existing, entry)) {return;}
   const fresh = {id, kind: 'todo' as const, notePath: job.path, page: job.page, date: job.date, line, start: null, end: null, commitNum: entry.num};
   const ink = await inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
   log('dayPage: box', `line=${line}`, `ink=${ink.length}`, `recommit=${existing !== null}`);
@@ -212,6 +241,7 @@ async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry
 async function onGutterLine(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
   const times = gutterTimes(rect);
   const earlier = (await rowsOfDay(job.path, job.date)).find(r => r.kind === 'meeting' && r.start && r.end && overlaps({start: r.start, end: r.end}, times)) ?? null;
+  if (earlier && isSameCommit(earlier, entry)) {return;}
   const id = earlier?.id ?? rowId('meeting', job.date, times.start);
   const fresh = {id, kind: 'meeting' as const, notePath: job.path, page: job.page, date: job.date, line: null, start: times.start, end: times.end, commitNum: entry.num};
   const ink = await inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
@@ -279,7 +309,12 @@ async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null>
       return null;
     }
     case 'replace':
-      await withGate(() => replaceRow(row, job.page, job.path, [...inkRects(row), ...(job.dotRect ? [job.dotRect] : [])], rectOfNum(row, row.commitNum)));
+      {
+        // A todo's ink, the box the user drew and the dot make way for the text box (`☐ …` stands
+        // where the box was); a meeting keeps its gutter line, which shows its time on the page.
+        const commit = row.kind === 'todo' ? rectOfNum(row, row.commitNum) : null;
+        await withGate(() => replaceRow(row, job.page, job.path, [...inkRects(row), ...(commit ? [commit] : []), ...(job.dotRect ? [job.dotRect] : [])]));
+      }
       return {row: onReplaced(row), effects: []};
     case 'readBack':
       await readBack(job, row);
@@ -543,6 +578,9 @@ async function keptWins(job: Job, row: Row, otherTexts: string[]): Promise<void>
 export function __resetDayPageCapture(): void {
   syncDayPageCapture(false);
   record.clear();
+  seen.clear();
+  counts.repeated = 0;
+  counts.sameCommit = 0;
   openNote = null;
   forgetRecord();
   forgetDayPages();

@@ -4,7 +4,7 @@
  * their slots, and a few of Daily's todos. They carry the marker `kept:day:print:` and are
  * replaced as a set; the user's ink and Kept's written-back rows (other roles) stay.
  */
-import {headerText, printedTodos, refreshedText} from '../../domain/dayPage/printed';
+import {headerText, meetingsToPrint, printedTodos, refreshedText} from '../../domain/dayPage/printed';
 import {HEADER, PRINTED, SLOTS, slotBand} from '../../domain/dayPage/layout';
 import {DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import {formatTimeSpan} from '../../domain/dateFormat';
@@ -20,6 +20,7 @@ import {log} from '../../utils/log';
 import {buildDailyAggregate, dailyEntryDate, groupDailyTasksByItem} from '../dailyAggregate';
 import {getCachedData, getCachedInbox} from '../dataCache';
 import type {DayPageRef} from './dayNote';
+import {rowsOfDay} from './record';
 
 /** The marker of everything this file writes. */
 export const PRINT_PREFIX = 'kept:day:print:';
@@ -53,7 +54,11 @@ export async function writePrinted(
   options: {now?: Date; inOpenNote?: boolean} = {},
 ): Promise<{meetings: number; todos: number}> {
   const now = options.now ?? new Date();
-  const {meetings, todos} = printedContent(settings, ref.date);
+  const content = printedContent(settings, ref.date);
+  // Meetings written on this page are shown by their own row, not printed again.
+  const written = (await rowsOfDay(ref.path, ref.date)).filter(r => r.kind === 'meeting' && r.item && r.start).map(r => r.start!);
+  const meetings = meetingsToPrint(content.meetings, written);
+  const todos = content.todos;
   const box = (text: string, rect: {x: number; y: number; width: number; height: number}, fontSize: number, role: string, id: string) =>
     buildTextboxElement({text, ...rect, fontSize, userData: managedUserData(PRINT_PREFIX, role, id), pageNum: ref.page, editable: false});
   const elements: Element[] = [];

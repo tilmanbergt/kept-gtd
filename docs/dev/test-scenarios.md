@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-329 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+332 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -749,12 +749,12 @@ Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#back-to-t
 
 Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page-pill`
 
-### A dot in a black box replaces the handwriting with a text box and a tick
+### A dot in a black box replaces the handwriting and the box with a typed open todo
 
 - **Given** "Call Lena" was filed from line 2
 - **When** I put a dot in its box
-- **Then** the row's handwriting and the dot are gone; a text box shows the todo
-- **And** the box got a tick, and the todo is still the one todo
+- **Then** the row's handwriting, the drawn box and the dot are gone; a text box shows "☐ Call Lena"
+- **And** there is no tick, and the todo is still the one open todo
 
 Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
 
@@ -777,7 +777,7 @@ Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#settin
 ### An edit in the text box goes into the todo with the next dot
 
 - **Given** a row was replaced by its text box
-- **When** I change the text box to "Call Lena about bulbs" and put a dot in the box
+- **When** I change the text box to "☐ Call Lena about bulbs" and put a dot in the box
 - **Then** the one todo has the new text, still with the day page as its source
 
 Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
@@ -943,8 +943,35 @@ Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `features.md#experi
 - **Given** "Buy bulbs #GA" was filed to Garden from today's page
 - **When** I open its card in Garden and tap where it comes from
 - **Then** the day note opens at that page
+- **Given** today's page is open and NOTE announces every stroke twice
+- **When** I write "Call Lena" and draw its box
+- **Then** one todo, and the box changed colour twice in all: dark grey, then black
 
 Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A meeting written on the page is not printed over it again when Kept opens
+
+- **Given** "Sync Mieke" was written in the 14:00 slot with a gutter line and filed
+- **When** I open Kept from the day page
+- **Then** the page has no printed text for that meeting
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#back-to-the-page`
+
+### An abbreviation added when the row is boxed again moves the todo there, without the tag
+
+- **Given** "Buy bulbs" was filed to the Inbox
+- **When** I add "#GA" and draw the box again
+- **Then** the todo is in Garden, without "#GA", and no longer in the Inbox
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A meeting whose abbreviation was read only on a second gutter line moves to that area, without the tag
+
+- **Given** "Geb. Ax" was filed to the Inbox from 14:00 to 15:30
+- **When** I add "#GA" in front and draw the gutter line again
+- **Then** Garden has the meeting titled "Geb. Ax"; the Inbox has none
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-meeting`
 
 ## Engage
 

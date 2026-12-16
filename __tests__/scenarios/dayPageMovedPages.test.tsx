@@ -58,7 +58,7 @@ scenario('A pending replacement lands on its day\'s page after the pages moved',
     await drain();
   });
   then('the text box is on today\'s page (now the second), the first page is untouched', () => {
-    expect(rowBox(1, '2026-12-15-l2')?.textBox?.textContentFull).toBe('Call Lena');
+    expect(rowBox(1, '2026-12-15-l2')?.textBox?.textContentFull).toBe('☐ Call Lena');
     expect(device().sdk.pageElements(DAYS_NOTE, 0)).toEqual([]);
   });
 });
@@ -73,7 +73,7 @@ scenario('An erased word is not read again when the row is boxed again', {featur
   when('I erase "Lena" and the box, write "Mia" after it and box the row again', async () => {
     erase(0, [nums[1], nums[1] + 1]);
     await write(0, rowStrokes(3, ['Call', '', 'Mia']).slice(2));
-    await write(0, [boxStroke(3)]);
+    await write(0, [boxStroke(3, 8)]);
   });
   then('the one todo reads "Call Mia"', () => {
     expect(sectionLines(INBOX_FILE, 'Tasks')).toEqual([expect.stringMatching(/^- \[ \] Call Mia \[/)]);

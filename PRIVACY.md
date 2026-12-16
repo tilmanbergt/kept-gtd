@@ -62,8 +62,8 @@ handwriting. In a PDF, or where an icon can't be identified safely, it is left a
 The **Day page** is the one place where Kept changes your handwriting, and only on its day pages
 after you asked for it with a box: it colours the box you drew (dark grey, black, light grey; off
 with **Colour feedback**), and when you put a dot in the box (or with **Replace handwriting** set
-to immediately or when Kept opens) it deletes that line's strokes and the dot and puts a typed
-text box in their place. Other strokes on the page, and every other note, are left alone.
+to immediately or when Kept opens) it deletes that line's strokes, the box you drew and the dot
+and puts a typed text box in their place. Other strokes on the page, and every other note, are left alone.
 
 ## Removing Kept's data
 

@@ -29,3 +29,13 @@ export function headerText(date: string): string {
 export function refreshedText(at: Date): string {
   return `Refreshed ${formatClock(at)}`;
 }
+
+/**
+ * The day's meetings without those written on the page: a meeting filed from a gutter line is
+ * already there in the user's ink or Kept's text box for that row, so printing it as well would
+ * put a second text over it. Matched by start (a meeting moved in Kept since is printed at its new
+ * time).
+ */
+export function meetingsToPrint<M extends {start: string}>(meetings: readonly M[], writtenStarts: readonly string[]): M[] {
+  return meetings.filter(m => !writtenStarts.includes(m.start));
+}

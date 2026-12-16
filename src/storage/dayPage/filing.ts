@@ -2,7 +2,8 @@
  * Files a recognised day-page row (docs/dev/history/technical-design-day-page.md §3.2, §3.4;
  * requirements R10, R10b, R13; D2, D3): a todo to the Project or Area its abbreviation tag names,
  * else the Inbox, with `[source:: <note>@<day>]`; a meeting from the schedule at its snapped times,
- * with no source (Q2). A re-commit updates the row's item where it is instead of adding a second.
+ * with no source (Q2). A re-commit updates the row's item instead of adding a second - where it
+ * is, or moved to the Project or Area a newly written abbreviation names (`entryMove`).
  *
  * Headless-safe: it runs while Kept's view may be closed. The cache is built when missing, and the
  * target file is read fresh first, so the write builds on what is on disk; a clash with an outside
@@ -42,7 +43,14 @@ import {
   mutateEntryTasks,
 } from '../itemMutations';
 import {dataFilePath} from '../projectFile';
+import {EntryMoveUi, itemTarget, moveMeeting, moveTask} from '../entryMove';
 import {normalizeLineEndings} from '../../domain/markdown';
+
+/**
+ * Moves run without a screen: an item with a note of its own would need the user to confirm moving
+ * the note, so such a move is declined (the item is updated where it is); nothing is reported.
+ */
+const HEADLESS_MOVE: EntryMoveUi = {confirm: async () => false, done: () => undefined};
 
 async function context(settings: GtdParaSettings): Promise<{ctx: InboxContext; base: string}> {
   const cache = getCachedData() ?? (await refreshCache(settings));
@@ -97,12 +105,13 @@ export async function fileRow(settings: GtdParaSettings, row: Row, text: string,
   const {ctx, base} = await context(settings);
   const items = getCachedData()?.items ?? [];
   const inboxRef = {owner: 'inbox' as const, path: resolvePaths(settings).inboxFolder};
+  // The abbreviation names where the item belongs - also on a re-commit or a page edit, which then
+  // moves it there; it is left out of the text, as in Quick Add.
+  const target = resolveAbbrevFileTarget(text, items, null);
+  const written = target ? removeTagFromText(text, target.tag).trim() : text;
+  const elsewhere = (update: ItemRef) => (target && target.path !== update.path ? itemTarget(target) : null);
 
   if (row.kind === 'todo') {
-    // A re-commit stays where its item is; the abbreviation of that place is still left out.
-    const named = resolveAbbrevFileTarget(text, items, null);
-    const target = row.item && named?.path !== row.item.path ? null : named;
-    const written = target ? removeTagFromText(text, target.tag).trim() : text;
     const noteKey = sourceKey(row.notePath, base) ?? '';
     const line = noteKey ? applySource(written, daySourceKey(noteKey, row.date)) : written;
     const update = row.item?.kind === 'task' ? row.item : null;
@@ -112,6 +121,14 @@ export async function fileRow(settings: GtdParaSettings, row: Row, text: string,
       if (index >= 0) {
         const stored = tasksOf(update)[index];
         const next = applyTaskEdit(stored, line, stored.linkedFile);
+        const to = elsewhere(update);
+        if (to && target) {
+          const moved = await moveTask({kind: update.owner, path: update.path}, index, next, to, HEADLESS_MOVE);
+          if (moved) {
+            log('dayPage filing: todo moved', update.owner, '->', target.kind);
+            return {owner: target.kind, path: target.path, kind: 'task', text: moved.text};
+          }
+        }
         take(await mutateEntryTasks({item: {kind: update.owner, path: update.path}, taskIndex: index, task: stored}, tasks => tasks.map((t, i) => (i === index ? next : t)), {...ctx, inbox: getCachedInbox()}));
         log('dayPage filing: todo updated', update.owner);
         return {...update, text: next.text};
@@ -125,7 +142,7 @@ export async function fileRow(settings: GtdParaSettings, row: Row, text: string,
     return {...ref, kind: 'task', text: task.text};
   }
 
-  const fields = {title: text, date: row.date, time: row.start ?? '', endTime: row.end ?? ''};
+  const fields = {title: written, date: row.date, time: row.start ?? '', endTime: row.end ?? ''};
   const update = row.item?.kind === 'meeting' ? row.item : null;
   if (update) {
     await freshen(update.owner, update.path);
@@ -133,15 +150,22 @@ export async function fileRow(settings: GtdParaSettings, row: Row, text: string,
     if (index >= 0) {
       const stored = meetingsOf(update)[index];
       const next: Meeting = {...stored, ...buildMeeting(fields), notePath: stored.notePath, linkedFile: stored.linkedFile};
+      const to = elsewhere(update);
+      if (to && target) {
+        const moved = await moveMeeting({kind: update.owner, path: update.path}, index, next, to, HEADLESS_MOVE);
+        if (moved) {
+          log('dayPage filing: meeting moved', update.owner, '->', target.kind);
+          return {owner: target.kind, path: target.path, kind: 'meeting', text: moved.title};
+        }
+      }
       take(await mutateEntryMeetings({item: {kind: update.owner, path: update.path}, meetingIndex: index, meeting: stored}, ms => ms.map((m, i) => (i === index ? next : m)), {...ctx, inbox: getCachedInbox()}));
       log('dayPage filing: meeting updated', update.owner);
       return {...update, text: next.title};
     }
   }
-  const target = resolveAbbrevFileTarget(text, items, null);
   const ref = target ? {owner: target.kind, path: target.path} : inboxRef;
   await freshen(ref.owner, ref.path);
-  const meeting = buildMeeting({...fields, title: target ? removeTagFromText(text, target.tag).trim() : text});
+  const meeting = buildMeeting(fields);
   take(await addMeetingToDestination(meeting, destinationOf(ref, target?.name ?? ''), {...ctx, inbox: getCachedInbox()}));
   log('dayPage filing: meeting filed', ref.owner);
   return {...ref, kind: 'meeting', text: meeting.title};

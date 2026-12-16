@@ -32,18 +32,19 @@ async function filedRow(): Promise<number[]> {
 
 const strokesLeft = () => device().sdk.pageElements(DAYS_NOTE, 0).filter(el => el.type === 0 && !el.userData).length;
 
-scenario('A dot in a black box replaces the handwriting with a text box and a tick', {feature: 'Day page', design: DESIGN, help: 'day-page.md#replacing-the-handwriting'}, () => {
+scenario('A dot in a black box replaces the handwriting and the box with a typed open todo', {feature: 'Day page', design: DESIGN, help: 'day-page.md#replacing-the-handwriting'}, () => {
   given('"Call Lena" was filed from line 2', async () => {
     await onTodaysPage();
     await filedRow();
   });
   when('I put a dot in its box', () => write(0, [boxDot(2)]));
-  then('the row\'s handwriting and the dot are gone; a text box shows the todo', () => {
-    expect(rowBox(0, ROW)?.textBox?.textContentFull).toBe('Call Lena');
-    expect(strokesLeft()).toBe(1);
+  then('the row\'s handwriting, the drawn box and the dot are gone; a text box shows "☐ Call Lena"', () => {
+    expect(rowBox(0, ROW)?.textBox?.textContentFull).toBe('☐ Call Lena');
+    expect(strokesLeft()).toBe(0);
   });
-  and('the box got a tick, and the todo is still the one todo', () => {
-    expect(device().sdk.pageElements(DAYS_NOTE, 0).some(el => el.userData === `kept:day:tick:${ROW}`)).toBe(true);
+  and('there is no tick, and the todo is still the one open todo', () => {
+    expect(device().sdk.pageElements(DAYS_NOTE, 0).some(el => (el.userData ?? '').startsWith('kept:day:tick:'))).toBe(false);
+    expect(sectionLines(INBOX_FILE, 'Tasks')[0]).toMatch(/^- \[ \] /);
     expect(sectionLines(INBOX_FILE, 'Tasks')).toHaveLength(1);
     expect(loggedErrors()).toEqual([]);
   });
@@ -55,7 +56,7 @@ scenario('Replace "immediately": the handwriting is replaced as soon as the todo
   );
   when('I write "Call Lena" and draw its box', () => filedRow());
   then('a text box shows the todo without a dot', () => {
-    expect(rowBox(0, ROW)?.textBox?.textContentFull).toBe('Call Lena');
+    expect(rowBox(0, ROW)?.textBox?.textContentFull).toBe('☐ Call Lena');
   });
 });
 
@@ -76,8 +77,8 @@ scenario('An edit in the text box goes into the todo with the next dot', {featur
     await filedRow();
     await write(0, [boxDot(2)]);
   });
-  when('I change the text box to "Call Lena about bulbs" and put a dot in the box', async () => {
-    editRowBox(0, ROW, 'Call Lena about bulbs');
+  when('I change the text box to "☐ Call Lena about bulbs" and put a dot in the box', async () => {
+    editRowBox(0, ROW, '☐ Call Lena about bulbs');
     await write(0, [boxDot(2)]);
   });
   then('the one todo has the new text, still with the day page as its source', () => {

@@ -27,10 +27,10 @@ export function rowStrokes(index: number, words: string[]): PenStroke[] {
   });
 }
 
-/** A box drawn in the box margin of line `index`. */
-export function boxStroke(index: number): PenStroke {
-  const top = lineBand(index).top + 24;
-  const left = BOX_MARGIN.left + 20;
+/** A box drawn in the box margin of line `index`; `shift` moves it (a box drawn again by hand never lands on the same pixels). */
+export function boxStroke(index: number, shift = 0): PenStroke {
+  const top = lineBand(index).top + 24 + shift;
+  const left = BOX_MARGIN.left + 20 + shift;
   return {points: [{x: left, y: top}, {x: left + 36, y: top}, {x: left + 36, y: top + 36}, {x: left, y: top + 36}, {x: left, y: top + 2}]};
 }
 
