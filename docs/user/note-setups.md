@@ -21,6 +21,7 @@ Items no setup covers use the [Default](note-setups.md#the-default), pinned at t
 
 ## The list
 
+- **Day page ›** at the top, while the [Day page](day-page.md) is on: its page layouts and settings ([Day page settings](day-page.md#settings)).
 - **+ New note setup** starts a new one; tap a setup to [edit it](note-setups.md#editing-a-setup).
 - Each row shows the name, Thread or Loop, the tags, where the notes go and what is tracked. A switched-off setup shows "(off)".
 - **Delete** removes a setup at once. Notes that already exist stay where they are; their pages are filled from whatever covers the item from then on - another setup, or the Default.

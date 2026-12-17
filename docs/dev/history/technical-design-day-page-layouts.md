@@ -324,4 +324,49 @@ Scenarios (fake device, `__tests__/scenarios/dayPageLayouts.test.tsx`):
 
 ## 9. As built
 
-(Filled in by the implementation.)
+Built in three steps on PR #15 (L-A layout as a value, L-B settings model and what is printed, L-C
+settings page, cleanup and docs). Where it differs from §3:
+
+- **Quarter-hour floor:** 6 mm per quarter hour would refuse the default 7-20 page (about 3 mm).
+  `MIN_QUARTER_PX = 19` (about 2 mm); `layoutProblem` says "Less than 2 mm per quarter hour: show
+  fewer hours." 4-23 with a top toolbar is refused, 5-23 is not.
+- **Line height:** `LINE_PX_RANGE` 54-90 px (6-10 mm at 9 px/mm), not 56-96; the editor steps in
+  0.5 mm (`px = round(mm × 9)`). Fonts step by 2.
+- **Layout code:** every value is in the code, `meetingFont` too (a different font is a different
+  template only when drawn differently, but one rule is simpler). `a5x-v1` is never computed:
+  `layoutCode(LEGACY_V1)` gives an `a5x-<hash>` code, and `a5x-v1` names only the e69c311 template
+  in the registry. The hash is a polynomial hash modulo the largest 32-bit prime (no bitwise
+  operators, ESLint).
+- **Capture:** the pen-up handler can't classify synchronously any more (the layout needs a host
+  read), so each stroke is one queued job `dayPage.stroke` (order kept); the open note's layout is
+  cached per note and page and checked again in the signal step.
+- **Bar columns:** a meeting gets the smallest column none of the earlier overlapping meetings
+  uses; columns are computed over all of the day's meetings, written ones too, so printed and
+  written bars never stand on each other. The bar-end dot (L10) is any dot-sized stroke in the bars'
+  strip at the slots' left (`barStrip`), so an i-dot in a title is never one.
+- **Replacement of a written meeting** removes the gutter line, the title ink and the dot, and
+  writes the shared `meetingBarElements`. `readRowBox` reads a shortened title ending in "…" that
+  matches the row's start as the full title, so a shortened title isn't taken as an edit.
+- **"From"** is taken from the weekday's current layout when a page is refreshed (not stored on the
+  page); the geometry stays the page's own.
+- **Header and printed-area rects** live in `printed.ts` (`headerRects`, `printedRect`), shared by
+  `refresh.ts` and the preview overlay.
+- **Settings page:** the right column has two mini tabs, **Layout** and **For all day pages**, so
+  both fit the A5 X upright without scrolling; folder, replace mode and colour feedback are part of
+  the draft and stored with **Save** (before they were stored on each tap). Layout list rows are
+  plain rows (few layouts; no pager). Days are given to a layout by tapping its chip; a day always
+  has one layout, so a chip can't be switched off. "+ New layout" starts from the defaults, named
+  "Layout n".
+- **Preview:** drawn once per layout code and session into the private temp folder
+  (`day-preview-<code>.png`), so a layout looked at again shows at once; Image caching by path can't
+  show a stale picture.
+- **Cleanup:** when a Days note can't be read, the scan offers nothing for removal. The question
+  says "pages older than 14 days may lose their printed lines" until §6 item 6 is answered on the
+  device.
+- **Remove Kept's data, kind `dayPage`:** the templates and the whole `day-page` folder in the
+  private data folder (capture record and layout registry); the private-data kind leaves that
+  folder to it. Only listed when present.
+- **Migration:** a stored `printedTodos` becomes the first layout's count; the key stays stored. No
+  CHANGELOG Upgrade note: the Day page has not been released yet.
+- **Redraw template** is gone (`ensureTemplate` draws a missing template; `dayTemplateDrawnText` went
+  with it).

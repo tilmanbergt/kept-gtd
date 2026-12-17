@@ -86,11 +86,11 @@ async function register(code: string, values: DayLayoutValues): Promise<void> {
  * Makes sure the template of `values` exists and the registry knows it (registered first, then
  * drawn when missing); returns its path and code.
  */
-export async function ensureTemplate(values: DayLayoutValues, options: {redraw?: boolean} = {}): Promise<{path: string; code: string; drawn: boolean}> {
+export async function ensureTemplate(values: DayLayoutValues): Promise<{path: string; code: string; drawn: boolean}> {
   const code = layoutCode(values);
   const path = templatePath(code);
   await register(code, values);
-  if (!options.redraw && (await fileExists(path))) {
+  if (await fileExists(path)) {
     return {path, code, drawn: false};
   }
   const bytes = await renderDayTemplate(templateSpec(computeLayout(values)), path);

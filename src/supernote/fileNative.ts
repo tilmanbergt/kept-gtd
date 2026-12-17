@@ -30,6 +30,7 @@ export interface GtdParaFileNativeModule {
   deleteKeptTree(path: string): Promise<boolean>;
   /** Deletes a file named like Kept's data files only (§4). */
   deleteKeptFile(path: string): Promise<boolean>;
+  deleteDayTemplate(path: string): Promise<boolean>;
   writeBinaryFile(path: string, base64Content: string): Promise<boolean>;
   /** Debug-log sink. */
   appendTextFile(path: string, content: string, maxBytes: number): Promise<number>;

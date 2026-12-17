@@ -19,7 +19,6 @@ import React, {useState} from 'react';
 import {ActivityIndicator, View} from 'react-native';
 import {featuresOf, Modules, modulesOf} from '../../domain/features';
 import {syncDayPageCapture} from '../../storage/dayPage/capture';
-import {dayPageOf, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import {FileFix, fileNameFixConfirmText, fileNameFixDoneText} from '../../domain/fileNameFix';
 import {GtdParaSettings} from '../../domain/settings';
 import {rebuildCache} from '../../storage/dataCache';
@@ -209,13 +208,6 @@ export default function Settings({initialTab, onSwitchProfile, startSetup = fals
     }
   };
 
-  /** The day page's settings (Settings → Features → Day page): stored at once, mirrored into the draft. */
-  const saveDayPage = async (next: DayPageSettings) => {
-    setValues(v => ({...v, dayPage: next}));
-    log('Settings: day page changed', next.replaceMode, `layouts=${next.layouts.length}`, `colour=${next.colourFeedback}`);
-    await patchSettings({dayPage: next});
-  };
-
   /** A switch that takes effect at once: applied, stored, and mirrored into the draft. */
   const toggleNow = async (key: keyof GtdParaSettings & ('perfTracing' | 'keepTabsAlive' | 'debugLogging' | 'experimentalGoogleCalendar' | 'experimentalGmail' | 'notebookContentsEnabled')) => {
     const next = !values[key];
@@ -323,9 +315,7 @@ export default function Settings({initialTab, onSwitchProfile, startSetup = fals
             <FeaturesTab
               closeOut={modulesOf(values).closeOut}
               dayPageOn={modulesOf(values).dayPage}
-              dayPage={dayPageOf(values)}
               onToggleDayPage={() => toggleModule('dayPage')}
-              onChangeDayPage={saveDayPage}
               experimentalGoogleCalendar={values.experimentalGoogleCalendar}
               experimentalGmail={values.experimentalGmail}
               notebookContentsEnabled={values.notebookContentsEnabled}

@@ -91,8 +91,10 @@ from the description via the repository. Summary:
   for Settings → About). All of it runs under the host's
   permissions; each permission is requested right before use.
 - Deletes: temp files and lasso mark pictures only in the plugin's private folders; in shared
-  storage, only empty folders after a move and what the user checks in Remove Kept's data (Kept's
-  own export and demo folders, its data files by name), always after a confirmation that names them.
+  storage, only empty folders after a move, what the user checks in Remove Kept's data (Kept's
+  own export and demo folders, its data files by name, its day templates) and unused day templates
+  (`MyStyle/kept-gtd/day-page-*.png`, Remove unused…), always after a confirmation that names them.
+  Notes are never deleted.
 - Every move, overwrite and delete is announced to the user.
 - Quick test without own data: Settings → Data → Profiles → demo space.
 - Credentials for the optional integrations are stored on the device only, never in files or logs.

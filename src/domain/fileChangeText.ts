@@ -269,9 +269,23 @@ export function newProjectText(name: string, abbrev: string | null, path: string
   return `New project ${name}${abbrev ? ` #${abbrev}` : ''} in ${folder}`;
 }
 
-/** After the day template was drawn (docs/dev/history/technical-design-day-page.md §3.2). */
-export function dayTemplateDrawnText(fileName: string, folderDisplay: string): string {
-  return `Drew the day page template ${fileName} in ${folderDisplay}.`;
+/**
+ * The question of Settings → Note setups → Day page → Remove unused…
+ * (docs/dev/history/technical-design-day-page-layouts.md §3.6): names the count and the folder.
+ */
+export function dayTemplatesRemoveQuestion(count: number, folderDisplay: string): ConfirmText {
+  const what = count === 1 ? '1 unused day template' : `${count} unused day templates`;
+  return {
+    text: `Delete ${what} from ${folderDisplay}?`,
+    detail: 'No day page of the last 14 days and no current layout uses them. Your Days notes are not touched; pages older than 14 days may lose their printed lines, your writing stays.',
+    actionLabel: 'Delete',
+  };
+}
+
+/** After Remove unused… */
+export function dayTemplatesRemovedText(done: number, total: number): string {
+  if (done === total) {return done === 1 ? 'Deleted 1 unused day template.' : `Deleted ${done} unused day templates.`;}
+  return `Deleted ${done} of ${total} unused day templates.`;
 }
 
 /** After "+ Page" made a day page; names the yearly note when it was created too (§3.2, R6). */

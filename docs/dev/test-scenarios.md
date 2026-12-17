@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-341 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+345 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -882,6 +882,51 @@ Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colour
 
 Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colours-of-the-box`
 
+### Note setups shows "Day page ›" only while the Day page is on
+
+- **Given** the Day page is off
+- **When** I open Settings → Note setups
+- **Then** there is no Day page row
+
+Test: `__tests__/scenarios/dayPageSettings.test.tsx` · help: `day-page.md#settings`
+
+### Day page settings: Save stores the draft, Cancel drops it
+
+- **Given** the Day page is on with the Workday layout
+- **When** I open Note setups → Day page
+- **Then** the layout, its values and the preview show
+- **When** I raise the line height and the printed todos, then Cancel
+- **Then** nothing is stored
+- **When** I copy Workday, give the copy Saturday and Sunday, choose "Due only" and Save
+- **Then** both layouts are stored, the copy for the weekend
+
+Test: `__tests__/scenarios/dayPageSettings.test.tsx` · help: `day-page.md#settings`
+
+### Day page settings: the last layout can't be deleted, a page that doesn't fit isn't saved
+
+- **Given** Note setups → Day page is open with one layout
+- **When** I tap Delete layout…
+- **Then** it is refused with the reason
+- **When** I set the hours to 4-23 with the toolbar on top and Save
+- **Then** the reason shows and nothing is stored
+- **And** the folder moves to "For all day pages", where a folder outside Note is refused
+
+Test: `__tests__/scenarios/dayPageSettings.test.tsx` · help: `day-page.md#settings`
+
+### Remove unused… deletes only the templates no recent page and no layout uses
+
+- **Given** three day templates: the current layout's, one a page of last week uses, one only a page of October uses
+- **When** I open Note setups → Day page → For all day pages
+- **Then** the templates line counts 2 in use and 1 unused
+- **When** I tap Remove unused… and confirm
+- **Then** only the unused template is gone; the others, my own picture and the Days note stay
+- **Given** a day template and the capture record exist
+- **Then** the kind is listed and checked, with its two files
+- **When** I remove only it
+- **Then** the template and the record are gone; the Days note stays
+
+Test: `__tests__/scenarios/dayPageSettings.test.tsx` · help: `day-page.md#unused-templates`
+
 ### Day page off: Features shows only its switch, and nothing is drawn
 
 - **Given** Kept is open with the Day page module off (the default)
@@ -890,18 +935,12 @@ Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colour
 
 Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
 
-### Day page on: its settings show and are stored, Redraw template draws the template
+### Day page on: Features points to its settings in Note setups
 
 - **Given** Settings → Features is open
 - **When** I switch Day page on
-- **Then** the module is stored on and its settings show
-- **When** I choose "Immediately", 3 printed todos and switch colour feedback off
-- **Then** each choice is stored
-- **When** I type a folder outside Note and save
-- **Then** it is refused and the folder stays
-- **When** I tap Redraw template
-- **Then** the template is drawn into MyStyle/kept-gtd and the status line names it
-- **And** switching it off hides the settings again
+- **Then** the module is stored on and the pointer to its settings shows, nothing else
+- **And** switching it off hides the pointer again
 
 Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
 

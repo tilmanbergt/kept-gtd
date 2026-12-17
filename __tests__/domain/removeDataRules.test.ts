@@ -19,6 +19,7 @@ const counts = (patch: Partial<RemovalCounts> = {}): RemovalCounts => ({
   secrets: 2,
   caches: 3,
   privateData: 4,
+  dayPage: 0,
   logs: 5,
   demo: 6,
   saveCopies: 0,
@@ -35,6 +36,7 @@ describe('defaults (R3)', () => {
       secrets: true,
       caches: true,
       privateData: true,
+      dayPage: false,
       logs: true,
       demo: true,
       saveCopies: false,
@@ -93,6 +95,14 @@ describe('order and texts (R5, R6)', () => {
     const c = {...initialChoices(inventory()), dataFiles: true};
     expect(planRemoval(c, true)).toEqual(['saveProfile', 'demo', 'logs', 'dataFiles', 'privateData', 'caches', 'secrets', 'settings']);
     expect(planRemoval(c, false)[0]).toBe('demo');
+  });
+  it('removes the day templates and record before the private data, listed only when present', () => {
+    const inv = inventory({}, {dayPage: 3});
+    const c = initialChoices(inv);
+    expect(c.dayPage).toBe(true);
+    expect(planRemoval(c, false)).toEqual(['demo', 'logs', 'dayPage', 'privateData', 'caches', 'secrets', 'settings']);
+    expect(listedKinds(inventory()).map(k => k.kind)).not.toContain('dayPage');
+    expect(listedKinds(inv).map(k => k.kind)).toContain('dayPage');
   });
   it('the question names the data files first', () => {
     const c = initialChoices(inventory());

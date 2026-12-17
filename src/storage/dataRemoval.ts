@@ -2,7 +2,8 @@
  * Remove Kept's data (docs/dev/history/technical-design-remove-data.md §4): finds what Kept has
  * put on the device (`scanRemoval`) and removes what the user picked (`runRemoval`). The rules
  * and texts are in domain/dataRemoval.ts; the native side refuses every delete outside Kept's own
- * folders and data files (GtdParaFileModule.kt's deleteKeptTree / deleteKeptFile).
+ * folders, data files and day templates (GtdParaFileModule.kt's deleteKeptTree / deleteKeptFile /
+ * deleteDayTemplate). The Days notes are the user's notes: never listed, never deleted.
  *
  * The log gets counts only: paths can hold project names.
  */
@@ -14,12 +15,13 @@ import {SECRETS_KEY, SETTINGS_KEY, STORE_PREFIX} from '../domain/storeKeys';
 import {resolvePaths} from '../domain/settings';
 import {AREA_FILE_NAME, PROJECT_FILE_NAME} from '../domain/types';
 import {DEBUG_LOG_FOLDER_PATH, GTDPARA_EXPORT_ROOT, PROFILES_FOLDER_PATH} from '../supernote/devicePaths';
-import {deleteKeptFile, deleteKeptTree, deletePrivateDataTree, deleteTempTree, getPrivateDataDir, getPrivateTempDir, listFolderEntries, statFiles} from '../supernote/fileSystem';
+import {deleteDayTemplate, deleteKeptFile, deleteKeptTree, deletePrivateDataTree, deleteTempTree, getPrivateDataDir, getPrivateTempDir, listFolderEntries, statFiles} from '../supernote/fileSystem';
 import {ensureFileDeletePermission} from '../supernote/pluginPermissions';
 import {errorMessage} from '../utils/errorMessage';
 import {log, logWarn} from '../utils/log';
 import {flushLogFile, setFileLogging} from '../utils/logSink';
 import {perfEnable} from '../utils/perf';
+import {forgetTemplateRegistry, TEMPLATE_FOLDER} from './dayPage/template';
 import {saveActiveProfile} from './profiles';
 import {loadSettings} from './settingsStorage';
 
@@ -35,7 +37,12 @@ export interface RemovalTargets {
   privateFolders: {data: string | null; tmp: string | null};
   dataFiles: string[];
   saveCopies: string[];
+  /** The day templates in MyStyle/kept-gtd, and the day page's folder in the private data folder. */
+  dayPage: {templates: string[]; dataFolder: string | null};
 }
+
+/** The day page's folder in the private data folder (capture record, layout registry). */
+const DAY_PAGE_DATA = 'day-page';
 
 export interface RemovalScan {
   inventory: RemovalInventory;
@@ -127,7 +134,12 @@ export async function scanRemoval(): Promise<RemovalScan> {
   const dataDir = await privateDir(getPrivateDataDir);
   const tmpDir = await privateDir(getPrivateTempDir);
   const privateFolders = {data: dataDir, tmp: tmpDir};
-  const privateFiles = [...(dataDir ? await filesIn(dataDir) : []), ...(tmpDir ? await filesIn(tmpDir) : [])];
+  // The day page's own folder is its own kind (dayPage), not part of the private data.
+  const dayPageData = dataDir ? `${dataDir}/${DAY_PAGE_DATA}` : null;
+  const dataFilesPrivate = dataDir ? (await filesIn(dataDir)).filter(p => !dayPageData || !p.startsWith(`${dayPageData}/`)) : [];
+  const privateFiles = [...dataFilesPrivate, ...(tmpDir ? await filesIn(tmpDir) : [])];
+  const dayTemplates = (await listOrEmpty(TEMPLATE_FOLDER)).filter(e => !e.isFolder && /^day-page-.+\.png$/i.test(e.name)).map(e => e.path);
+  const dayPageFiles = dayPageData ? await filesIn(dayPageData) : [];
   const openMarks = dataDir ? (await listOrEmpty(`${dataDir}/marks`)).filter(e => e.isFolder).length : 0;
 
   const dataFiles = [
@@ -145,6 +157,7 @@ export async function scanRemoval(): Promise<RemovalScan> {
     secrets: store.secretProfiles,
     caches: store.keys.caches.length,
     privateData: privateFiles.length,
+    dayPage: dayTemplates.length + dayPageFiles.length,
     logs: (await filesIn(DEBUG_LOG_FOLDER_PATH)).length,
     demo: demoFiles.length,
     saveCopies: saveCopies.length,
@@ -154,7 +167,7 @@ export async function scanRemoval(): Promise<RemovalScan> {
   log('dataRemoval: scanned', Object.entries(counts).map(([kind, n]) => `${kind} ${n}`).join(', '), `open marks ${openMarks}`);
   return {
     inventory: {counts, openMarks, demoProfileActive: settings.activeProfileId === DEMO_PROFILE_ID},
-    targets: {storeKeys: store.keys, privateFolders, dataFiles, saveCopies},
+    targets: {storeKeys: store.keys, privateFolders, dataFiles, saveCopies, dayPage: {templates: dayTemplates, dataFolder: dayPageFiles.length > 0 ? dayPageData : null}},
   };
 }
 
@@ -220,10 +233,20 @@ async function runStep(step: RemovalStep, targets: RemovalTargets): Promise<Step
       return eachTarget(step, targets.dataFiles, deleteKeptFile);
     case 'profiles':
       return eachTarget(step, [PROFILES_FOLDER_PATH], deleteKeptTree);
+    case 'dayPage': {
+      const templates = await eachTarget(step, targets.dayPage.templates, deleteDayTemplate);
+      const folder = targets.dayPage.dataFolder;
+      const data = await eachTarget(step, folder ? [folder] : [], async path => {
+        if (!(await deletePrivateDataTree(path))) throw new Error('could not delete a file in the private folder');
+      });
+      forgetTemplateRegistry();
+      return {step, done: templates.done + data.done, total: templates.total + data.total, error: templates.error ?? data.error};
+    }
     case 'privateData': {
-      // The contents of data/ and tmp/ - never the private folder itself, which holds the plugin.
+      // The contents of data/ and tmp/ - never the private folder itself, which holds the plugin,
+      // and not the day page's folder, which is the dayPage kind.
       const [dataDir, tmpDir] = [targets.privateFolders.data, targets.privateFolders.tmp];
-      const inData = dataDir ? (await listOrEmpty(dataDir)).map(e => e.path) : [];
+      const inData = dataDir ? (await listOrEmpty(dataDir)).filter(e => e.name !== DAY_PAGE_DATA).map(e => e.path) : [];
       const inTmp = tmpDir ? (await listOrEmpty(tmpDir)).map(e => e.path) : [];
       const data = await eachTarget(step, inData, async path => {
         if (!(await deletePrivateDataTree(path))) throw new Error('could not delete a file in the private folder');
@@ -265,7 +288,7 @@ export async function runRemoval(plan: RemovalStep[], targets: RemovalTargets, r
   } catch (e) {
     logWarn('dataRemoval: flushing the log file failed', errorMessage(e));
   }
-  const needsDelete = plan.some(step => ['demo', 'logs', 'saveCopies', 'dataFiles', 'profiles'].includes(step));
+  const needsDelete = plan.some(step => ['demo', 'logs', 'saveCopies', 'dataFiles', 'profiles', 'dayPage'].includes(step));
   if (needsDelete && !(await ensureFileDeletePermission(reason))) {
     log('dataRemoval: delete permission not granted, nothing removed');
     const refused = plan.map(step => ({step, done: 0, total: 0, error: 'the Supernote did not allow deleting files'}));

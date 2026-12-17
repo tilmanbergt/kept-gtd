@@ -8,7 +8,8 @@
  * hide dot files and `.mark` files; moves refuse an existing destination;
  * deleteEmptyFolder refuses a folder with anything in it; the private deletes
  * refuse paths outside their folder; deleteKeptTree refuses anything outside
- * Kept's own folders and deleteKeptFile any name Kept doesn't write;
+ * Kept's own folders, deleteKeptFile any name Kept doesn't write and
+ * deleteDayTemplate anything but `MyStyle/kept-gtd/day-page-*.png`;
  * writeTextFile replaces atomically.
  *
  * Faults for the tests: `failNext` makes the next matching call throw,
@@ -24,6 +25,9 @@ const SHARED = '/storage/emulated/0';
 const KEPT_TREE_ROOTS = [`${SHARED}/EXPORT/kept-gtd`, `${SHARED}/Note/kept-gtd-demo`];
 /** GtdParaFileModule.kt's KEPT_FILE_NAMES and KEPT_TMP_NAME. */
 const KEPT_FILE = /^(project\.txt|area\.txt|Inbox\.txt|\.[^/]+\.gtdpara-tmp)$/;
+/** GtdParaFileModule.kt's DAY_TEMPLATE_FOLDER and DAY_TEMPLATE_NAME. */
+const DAY_TEMPLATE_FOLDER = `${SHARED}/MyStyle/kept-gtd`;
+const DAY_TEMPLATE_NAME = /^day-page-[A-Za-z0-9-]+\.png$/;
 
 export class SimulatedCrash extends Error {
   constructor() {
@@ -52,7 +56,8 @@ type Method =
   | 'deleteTempTree'
   | 'deletePrivateDataTree'
   | 'deleteKeptTree'
-  | 'deleteKeptFile';
+  | 'deleteKeptFile'
+  | 'deleteDayTemplate';
 
 const WRITES: ReadonlySet<Method> = new Set([
   'writeTextFile',
@@ -67,6 +72,7 @@ const WRITES: ReadonlySet<Method> = new Set([
   'deletePrivateDataTree',
   'deleteKeptTree',
   'deleteKeptFile',
+  'deleteDayTemplate',
 ]);
 
 function parentOf(path: string): string {
@@ -287,6 +293,16 @@ export class FakeFs {
         const file = norm(path);
         if (!file.startsWith(`${SHARED}/`) || file.includes('/..') || !KEPT_FILE.test(nameOf(file))) {
           throw rejectWith('E_NOT_KEPT', `Refusing to delete a file Kept doesn't write: ${path}`);
+        }
+        if (this.folders.has(file)) throw rejectWith('E_NOT_FILE', `Not a file: ${path}`);
+        this.files.delete(file);
+        return true;
+      }),
+    deleteDayTemplate: (path: string) =>
+      this.call('deleteDayTemplate', path, () => {
+        const file = norm(path);
+        if (file.includes('/..') || parentOf(file) !== DAY_TEMPLATE_FOLDER || !DAY_TEMPLATE_NAME.test(nameOf(file))) {
+          throw rejectWith('E_NOT_DAY_TEMPLATE', `Refusing to delete anything but a day template: ${path}`);
         }
         if (this.folders.has(file)) throw rejectWith('E_NOT_FILE', `Not a file: ${path}`);
         this.files.delete(file);

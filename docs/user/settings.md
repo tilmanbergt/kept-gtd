@@ -38,6 +38,7 @@ The list, each with where it is and how much there is:
 
 - *Settings*; *Gmail app password and calendar link* (for every profile); *Recent tags, learned corrections, recent places, calendar cache*: stored inside the plugin. Checking Settings checks the other two as well; you can uncheck them again.
 - *Lasso mark pictures and temporary files*: the plugin's private folder. [Open marks](lasso.md#processing-marks) lose their picture and handwriting - the line says how many; process them first.
+- *Day page templates and capture record*: `MyStyle/kept-gtd` and the plugin's private folder; only listed when there are some. Your Days notes are not in this list and stay ([Day page](day-page.md#unused-templates)).
 - *Debug and performance logs*: `EXPORT/kept-gtd/debug`.
 - *Demo space*: `Note/kept-gtd-demo` and the profile Demo. While the demo profile is active, it goes only together with the settings.
 - *Leftover save copies*: only listed when there are some.
@@ -76,7 +77,7 @@ Switch parts of Kept GTD on or off, see [Features and integrations](features.md)
 
 When Google Calendar, Gmail and the Day page are all off, the right side says so.
 
-While the Day page is on, the right side shows [its settings](day-page.md#settings).
+While the Day page is on, the right side says where [its settings](day-page.md#settings) are: Settings → Note setups → Day page.
 
 ### Google Calendar and Gmail
 

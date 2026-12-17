@@ -47,6 +47,10 @@ class GtdParaFileModule(reactContext: ReactApplicationContext) :
         /** The hidden copy an interrupted save leaves next to a data file. */
         private val KEPT_TMP_NAME = Regex("^\\.[^/]+\\.gtdpara-tmp$")
 
+        /** Kept's day templates: the only files [deleteDayTemplate] deletes. */
+        private const val DAY_TEMPLATE_FOLDER = "$SHARED_STORAGE/MyStyle/kept-gtd"
+        private val DAY_TEMPLATE_NAME = Regex("^day-page-[A-Za-z0-9-]+\\.png$")
+
         /**
          * The plugin's private folder (`.../files/plugins/<pluginID>`), the
          * one place exempt from every plugin permission (Supernote docs,
@@ -628,6 +632,48 @@ class GtdParaFileModule(reactContext: ReactApplicationContext) :
             Log.e(TAG, "deleteKeptFile: failed", error)
             promise.reject("E_DELETE", error.message, error)
         }
+    }
+
+    /**
+     * Day page templates (docs/dev/history/technical-design-day-page-layouts.md §3.6): deletes the
+     * FILE [path] only when it is a day template Kept drew, `MyStyle/kept-gtd/day-page-<code>.png`,
+     * directly in that folder. Every other path is refused without touching the disk. Called by JS
+     * only after the user confirmed the removal and FILE:DELETE was granted.
+     */
+    @ReactMethod
+    fun deleteDayTemplate(path: String?, promise: Promise) {
+        PluginRuntimeGuard.trace("GtdParaFile.deleteDayTemplate")
+        if (path.isNullOrEmpty() || !isDayTemplate(path)) {
+            promise.reject("E_NOT_DAY_TEMPLATE", "Refusing to delete anything but a day template: $path")
+            return
+        }
+        try {
+            val file = File(path)
+            if (!file.exists()) {
+                promise.resolve(true)
+                return
+            }
+            if (!file.isFile) {
+                promise.reject("E_NOT_FILE", "Not a file: $path")
+                return
+            }
+            val ok = file.delete()
+            Log.d(TAG, "deleteDayTemplate: ok=$ok")
+            if (!ok) {
+                promise.reject("E_DELETE", "Could not delete the template")
+                return
+            }
+            promise.resolve(true)
+        } catch (error: Throwable) {
+            Log.e(TAG, "deleteDayTemplate: failed", error)
+            promise.reject("E_DELETE", error.message, error)
+        }
+    }
+
+    /** True for `MyStyle/kept-gtd/day-page-<code>.png`, after resolving `..` and links. */
+    private fun isDayTemplate(path: String): Boolean {
+        val file = File(path).canonicalFile
+        return file.parentFile?.path == File(DAY_TEMPLATE_FOLDER).canonicalPath && DAY_TEMPLATE_NAME.matches(file.name)
     }
 
     /** True for one of [KEPT_TREE_ROOTS] or anything inside one, after resolving `..` and links. */

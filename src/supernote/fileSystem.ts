@@ -467,6 +467,22 @@ export async function deleteKeptFile(path: string): Promise<void> {
 }
 
 /**
+ * Deletes one of Kept's day templates, `MyStyle/kept-gtd/day-page-<code>.png`
+ * (docs/dev/history/technical-design-day-page-layouts.md §3.6); the native side refuses every other
+ * path. The caller asks for FILE:DELETE after the user confirmed it. Throws when the delete fails.
+ */
+export async function deleteDayTemplate(path: string): Promise<void> {
+  if (!GtdParaFile) throw new Error('GtdParaFile native module is not available on this build.');
+  try {
+    await GtdParaFile.deleteDayTemplate(path);
+    notifyFolderChanged(parentFolder(path));
+  } catch (e) {
+    logError('deleteDayTemplate: failed', (e as {code?: string} | null)?.code ?? 'no code');
+    throw e;
+  }
+}
+
+/**
  * Deletes an EMPTY folder in shared storage. Only call this after the user
  * confirmed it (storage/deletions.ts's deleteEmptyFoldersConfirmed does
  * both): it requests FILE:DELETE with `reason` - a text naming what will be

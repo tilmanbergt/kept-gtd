@@ -1,12 +1,14 @@
 /**
  * The list of Note setups (docs/dev/history/technical-design-note-setups.md
- * §6.1): the heading style, "+ New note setup", the Default pinned on top, then the setups, paged.
- * Delete is immediate.
+ * §6.1): "Day page ›" while the Day page is on (technical-design-day-page-layouts.md §3.5), the
+ * heading style, "+ New note setup", the Default pinned on top, then the setups, paged. Delete is
+ * immediate.
  */
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import {NoteSetup} from '../../../domain/noteSetups';
 import {defaultRowSummary, SETUP_KIND_LABELS, setupRowSummary} from '../../../domain/noteSetupText';
+import {modulesOf} from '../../../domain/features';
 import {GtdParaSettings, NoteHeadingStyle} from '../../../domain/settings';
 import MiniTabs, {MiniTabDef} from '../../../ui/MiniTabs';
 import PagedSection from '../../../ui/PagedSection';
@@ -36,6 +38,11 @@ export default function NoteSetupsList(props: {
   const {draft, values, textColor, borderColor} = props;
   return (
     <View style={setupStyles.page}>
+      {modulesOf(values).dayPage && (
+        <Pressable onPress={draft.handleOpenDayPage} hitSlop={8} style={styles.addDefRow}>
+          <Text style={[styles.addDefRowText, {color: textColor}]}>Day page ›</Text>
+        </Pressable>
+      )}
       <Text style={[styles.label, {color: textColor}]}>Heading style</Text>
       <MiniTabs
         tabs={HEADING_STYLE_TABS}

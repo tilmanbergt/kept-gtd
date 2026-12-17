@@ -2,13 +2,13 @@
 
 The day page is a handwritten page for one day in a note: today's meetings stand in their hours on the left, the lines on the right are for what you write. Kept GTD makes the page and keeps its printed part up to date; your own ink is never moved.
 
-The day page is *experimental*: it is off until you switch it on in [Settings → Features](settings.md#features) under [Experimental](features.md#experimental). Switching it off hides the pill and its settings; your day notes and their pages stay as they are.
+The day page is *experimental*: it is off until you switch it on in [Settings → Features](settings.md#features) under [Experimental](features.md#experimental). Its layouts and settings are then in [Settings → Note setups → Day page](day-page.md#settings). Switching it off hides the pill and its settings; your day notes and their pages stay as they are.
 
 ## The page
 
 All pages of a year are in one note, `Days 2026.note`, in the folder `Note/Days` (you can choose another folder in [the settings](day-page.md#settings)). Each page carries the keyword `2026-12-15 day`, so Kept finds it by its date even when you move pages; a page you add by hand is not a day page. A new year starts a new note.
 
-The page is drawn on a day template in `MyStyle/kept-gtd` (`day-page-a5x-….png`, one per page layout; a page keeps the template it was made with):
+The page is drawn on a day template in `MyStyle/kept-gtd` (`day-page-a5x-….png`, one per [page layout](day-page.md#page-layouts); a page keeps the template it was made with):
 
 - *Header*: the date in bold on the left, the week ("Week 51") in the middle, and when Kept last refreshed the page ("Refreshed 9:05") on the right.
 - *Hours* on the left, 7 to 20 unless the page's layout shows others, with a light tick at each quarter hour and a dashed line at each half hour. Kept prints its own meetings of that day there [as bars](day-page.md#meetings-as-bars) - not those from Google Calendar.
@@ -103,12 +103,42 @@ A dot in a light-grey box does nothing; a line that wasn't read stays handwritin
 
 The text box is yours to correct: change its text in the note, then put a dot in the margin in front of it (for a meeting, at the lower end of its bar), and Kept changes the todo or meeting to match (an abbreviation you add moves it there). Without a dot, the edit is taken the next time Kept opens over the page. If the todo was changed in Kept as well since, Kept's version wins: the text box is written again and the status line says "1 edit on the page not taken: changed in Kept".
 
+## Page layouts
+
+A page layout says how a day's page looks: which hours it shows, how high the writing lines are, how many todos it prints and from where, the fonts, and which side stays free for the Supernote's toolbar. There is one layout, **Workday**, for every day until you add more - a lighter **Weekend** for Saturday and Sunday, say.
+
+- Each weekday has one layout: the page of that day is made with it.
+- A page keeps the layout it was made with. Change a layout and the pages already made stay as they are and are read as they were; only new pages get the change.
+- **Toolbar, kept free**: the side where your toolbar sits (**Left**, **Right**, **Top**, **Bottom**) - Kept draws and prints nothing there, nor in the strip of the page bar. **None** uses the whole page.
+- When the hours and lines don't fit the page (fewer than about 2 mm per quarter hour, or no room left for lines), **Save** says why and stores nothing.
+
 ## Settings
 
-While the Day page is on, [Settings → Features](settings.md#features) shows its settings on the right:
+While the Day page is on, **Day page ›** stands at the top of [Settings → Note setups](note-setups.md). Nothing you change there is stored before **Save**; **Cancel** drops it.
 
-- **Folder of the yearly notes**: a folder inside `Note`, `Note/Days` unless you change it. **Save** stores it; existing notes don't move.
+On the left the page layouts, with **+ New layout**, and below them a preview of the selected layout with today's meetings and printed todos - it is drawn a moment after your last change.
+
+On the right, **Layout**:
+
+- **Name**, and the weekday chips **Mo** to **Su**: tap a day to give it this layout.
+- **First hour**, **Last hour** (the hint says how many hours), **Todo line height** in mm (the hint says how many lines fit), **Printed todos** (0 to 10), **Todo font**, **Meeting font** - each with − and +.
+- **From**: where the [printed todos](day-page.md#printed-todos) come from - **Next**, **Due only** or **Nothing**.
+- **Toolbar, kept free**: see [Page layouts](day-page.md#page-layouts).
+- **Copy** makes a copy of the layout to change; **Delete layout…** removes it after a question, its days go to the first layout. The last layout can't be deleted.
+
+**For all day pages**:
+
+- **Folder of the yearly notes**: a folder inside `Note`, `Note/Days` unless you change it. Existing notes don't move.
 - **Replace handwriting with text**: when Kept puts typed text in place of a handwritten line - **On a dot**, **Immediately** or **When Kept opens**.
-- **Todos printed on the page**: 0 to 5.
 - **Colour feedback**: Kept shows the state of a line by [the colour of its box](day-page.md#colours-of-the-box). Off: Kept changes none of your strokes.
-- **Redraw template**: draws the day template in `MyStyle/kept-gtd` again, for example after you deleted it.
+- **Templates**: how many day templates are in use and how many not, see below.
+
+Settings → Features only shows the switch and where these settings are.
+
+## Unused templates
+
+Each layout you use makes its own template in `MyStyle/kept-gtd`, so after some changes older ones collect there. A template is *in use* while a day page of the last 14 days or one of your layouts has it.
+
+**Remove unused…** (in **For all day pages**) asks first, naming how many templates and the folder, and then deletes only those - nothing else in `MyStyle`, and never your Days notes. Kept still reads the older pages as they were made. Whether such a page keeps its printed lines once its template is gone is up to the Supernote; your writing on it always stays.
+
+[Remove Kept's data](settings.md#remove-kepts-data) lists the day templates and the capture record as their own kind.

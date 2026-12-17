@@ -301,7 +301,9 @@
         "src/ui/dayPage/**",
         "src/domain/{managedElements,hostQueue,penCoordinates,penUpRecord,pageWriteGate}.ts",
         "src/supernote/{pageEdits,penUpListener,penUpStrokeRead,dayTemplateNative}.ts",
-        "src/screens/settings/DayPageSection.tsx"
+        "src/screens/settings/DayPageSection.tsx",
+        "src/screens/settings/dayPage/**",
+        "src/ui/StepperRow.tsx"
       ]
     },
     {

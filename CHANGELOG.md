@@ -12,19 +12,26 @@ or your project/area files are stored.
 
 ### Experimental
 - Day page: a handwritten page per day in a yearly note (`Note/Days/Days 2026.note`), drawn on its
-  own template with today's meetings in their hours, a header and up to five of Daily's Next todos.
-  Daily's day panel has a Page pill on Today and Tomorrow: **+ Page** starts the day's page,
-  **Page** opens it, **‹ Page** leads back when Kept was opened from it. Kept refreshes the printed
-  part of today's page whenever it opens over it. Write a todo on a line and draw a box in its
-  margin: Kept reads it in the background and files it (to the Project or Area its abbreviation
-  names, else the Inbox) with the day page as its source; a gutter line beside the hours makes a
-  meeting at that time. A tall box over two or three lines takes them as one todo. The box turns dark grey, then black - or light grey when almost nothing
-  was read, and the line waits as a mark in Daily's Inbox tab, drawn from its strokes; saved
-  there, the box turns black. A dot in a black box (or right away,
-  or when Kept opens) replaces the handwriting and the box with a typed text box (`☐ Call Lena`); an edit in
-  that text box goes back into the todo with the next dot or when Kept opens; changed in Kept as
-  well, Kept's version wins. Opening Kept over the day note retries lines that failed. Off by default: Settings →
-  Features → Day page, with its folder, printed todos, colour feedback and Redraw template.
+  own template: a header with the date in bold, the week and the last refresh, the hours with
+  quarter-hour ticks and half-hour dashes, Kept's meetings of the day as black bars with their
+  title, and up to ten printed todos - from Daily's Next list or only those due, under the context
+  chosen on Daily, never one written on that page. Page layouts set the hours, line height, printed
+  todos, fonts and the side kept free for the toolbar, one per weekday (a Workday and a Weekend,
+  say); a page keeps the layout it was made with. Daily's day panel has a Page pill on Today and
+  Tomorrow: **+ Page** starts the day's page, **Page** opens it, **‹ Page** leads back when Kept
+  was opened from it. Kept refreshes the printed part of today's page whenever it opens over it.
+  Write a todo on a line and draw a box in its margin: Kept reads it in the background and files it
+  (to the Project or Area its abbreviation names, else the Inbox) with the day page as its source;
+  a gutter line beside the hours makes a meeting at that time. A tall box over two or three lines
+  takes them as one todo. The box turns dark grey, then black - or light grey when almost nothing
+  was read, and the line waits as a mark in Daily's Inbox tab, drawn from its strokes; saved there,
+  the box turns black. A dot in a black box (or right away, or when Kept opens) replaces the
+  handwriting with a typed text box (`☐ Call Lena`), a meeting with a bar like a printed one; an
+  edit in that text box goes back into the todo or meeting with the next dot or when Kept opens;
+  changed in Kept as well, Kept's version wins. Opening Kept over the day note retries lines that
+  failed. Off by default: switch it on in Settings → Features; layouts, folder, colour feedback and
+  **Remove unused…** day templates are in Settings → Note setups → Day page. Remove Kept's data
+  lists the day templates and capture record.
 
 ## [0.26.0] — 2026-12-16
 

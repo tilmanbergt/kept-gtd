@@ -4,7 +4,7 @@
  * (R6) and its texts. Pure: the inventory comes from storage/dataRemoval.ts.
  */
 
-export type RemovalKind = 'settings' | 'secrets' | 'caches' | 'privateData' | 'logs' | 'demo' | 'saveCopies' | 'dataFiles' | 'profiles';
+export type RemovalKind = 'settings' | 'secrets' | 'caches' | 'privateData' | 'dayPage' | 'logs' | 'demo' | 'saveCopies' | 'dataFiles' | 'profiles';
 
 export interface RemovalKindInfo {
   kind: RemovalKind;
@@ -25,6 +25,14 @@ export const REMOVAL_KINDS: readonly RemovalKindInfo[] = [
   {kind: 'secrets', label: 'Gmail app password and calendar link', where: 'stored inside the plugin, for every profile', defaultOn: true, unit: ['profile', 'profiles']},
   {kind: 'caches', label: 'Recent tags, learned corrections, recent places, calendar cache', where: 'stored inside the plugin', defaultOn: true, unit: ['entry', 'entries']},
   {kind: 'privateData', label: 'Lasso mark pictures and temporary files', where: "the plugin's private folder", defaultOn: true, unit: ['file', 'files']},
+  {
+    kind: 'dayPage',
+    label: 'Day page templates and capture record',
+    where: "MyStyle/kept-gtd and the plugin's private folder",
+    defaultOn: true,
+    onlyWhenPresent: true,
+    unit: ['file', 'files'],
+  },
   {kind: 'logs', label: 'Debug and performance logs', where: 'EXPORT/kept-gtd/debug', defaultOn: true, unit: ['file', 'files']},
   {kind: 'demo', label: 'Demo space', where: 'Note/kept-gtd-demo and the profile Demo', defaultOn: true, unit: ['file', 'files']},
   {kind: 'saveCopies', label: 'Leftover save copies', where: 'hidden .gtdpara-tmp files next to data files', defaultOn: true, onlyWhenPresent: true, unit: ['file', 'files']},
@@ -117,7 +125,7 @@ export type RemovalStep = RemovalKind | 'saveProfile';
  * failure leaves the settings in place and the removal can run again - then the private folders,
  * and the store last.
  */
-export const REMOVAL_ORDER: readonly RemovalKind[] = ['demo', 'logs', 'saveCopies', 'dataFiles', 'profiles', 'privateData', 'caches', 'secrets', 'settings'];
+export const REMOVAL_ORDER: readonly RemovalKind[] = ['demo', 'logs', 'saveCopies', 'dataFiles', 'profiles', 'dayPage', 'privateData', 'caches', 'secrets', 'settings'];
 
 export function planRemoval(choices: RemovalChoices, saveProfileFirst: boolean): RemovalStep[] {
   const steps: RemovalStep[] = saveProfileFirst && saveProfileOffered(choices) ? ['saveProfile'] : [];

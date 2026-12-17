@@ -2,9 +2,9 @@
  * Settings → Features (docs/dev/history/technical-design-daily-slim.md §3.6,
  * docs/dev/history/technical-design-settings-tabs.md T4): left, the module switch (Project
  * close-out) and the Experimental switches, each stored at once; right, the Google Calendar and
- * Gmail fields while their switch is on, each block with its own Save, and the Day page's
- * settings (DayPageSection) while it is on. Settings.tsx owns values
- * and handlers.
+ * Gmail fields while their switch is on, each block with its own Save, and while the Day page is
+ * on the pointer to its settings in Note setups (DayPageSection). Settings.tsx owns values and
+ * handlers.
  */
 import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
@@ -12,16 +12,13 @@ import {FONT, SPACING} from '../../ui/theme';
 import {CalendarFields, GmailFields} from './DraftTabs';
 import SettingSwitch from './SettingSwitch';
 import DayPageSection from './DayPageSection';
-import {DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import ScrollColumn from './ScrollColumn';
 import {SettingsDraft} from './useSettingsDraft';
 
 interface Props {
   closeOut: boolean;
   dayPageOn: boolean;
-  dayPage: DayPageSettings;
   onToggleDayPage: () => void;
-  onChangeDayPage: (next: DayPageSettings) => Promise<void>;
   experimentalGoogleCalendar: boolean;
   experimentalGmail: boolean;
   notebookContentsEnabled: boolean;
@@ -99,13 +96,7 @@ export default function FeaturesTab(p: Props): React.JSX.Element {
         {p.dayPageOn && (
           <>
             <Text style={[styles.heading, {color: textColor}]}>Day page</Text>
-            <DayPageSection
-              dayPage={p.dayPage}
-              onChange={p.onChangeDayPage}
-              textColor={textColor}
-              borderColor={borderColor}
-              placeholderColor={p.placeholderColor}
-            />
+            <DayPageSection textColor={textColor} />
           </>
         )}
         {!p.experimentalGoogleCalendar && !p.experimentalGmail && !p.dayPageOn && (

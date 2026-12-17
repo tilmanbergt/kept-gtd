@@ -11,7 +11,20 @@
 import {DayLayoutDef, DayPageSettings, layoutForDate} from '../../domain/dayPage/dayPageSettings';
 import {DayLayout, slotBand} from '../../domain/dayPage/layout';
 import {daySourceKey} from '../../domain/dayPage/pageRef';
-import {barPolygon, barTitleRect, headerParts, MeetingBar, meetingBars, meetingsToPrint, printedLines, printedTodoEntries, shortened} from '../../domain/dayPage/printed';
+import {
+  barPolygon,
+  barTitleRect,
+  HEADER_FONTS,
+  headerParts,
+  headerRects,
+  MeetingBar,
+  meetingBars,
+  meetingsToPrint,
+  printedLines,
+  printedRect,
+  printedTodoEntries,
+  shortened,
+} from '../../domain/dayPage/printed';
 import {activeContext, contextMatcher} from '../../domain/contexts';
 import {splitDaily} from '../../domain/listTabs';
 import {stripAllTags} from '../../domain/markdown';
@@ -33,10 +46,6 @@ import {rowsOfDay} from './record';
 
 /** The marker of everything this file writes. */
 export const PRINT_PREFIX = 'kept:day:print:';
-
-const DATE_FONT = 40;
-const WEEK_FONT = 30;
-const REFRESHED_FONT = 24;
 
 export interface PrintedMeeting {
   start: string;
@@ -110,7 +119,6 @@ export async function writePrinted(
   // Printed in the page's own layout (L5); what the todos come from is the weekday layout's choice now.
   const layout = await layoutOfPage(ref);
   if (!layout) {return {meetings: 0, todos: 0};}
-  const {header, printed} = layout;
   const content = printedContent(settings, ref.date, layoutForDate(dayPage, ref.date).printFrom, ref.path);
   // Meetings written on this page are shown by their own row, not printed again.
   const written = (await rowsOfDay(ref.path, ref.date)).filter(r => r.kind === 'meeting' && r.item && r.start).map(r => r.start!);
@@ -118,11 +126,11 @@ export async function writePrinted(
   const box = (text: string, rect: {x: number; y: number; width: number; height: number}, fontSize: number, role: string, id: string, bold = false) =>
     buildTextboxElement({text, ...rect, fontSize, bold, userData: managedUserData(PRINT_PREFIX, role, id), pageNum: ref.page, editable: false});
   const parts = headerParts(ref.date, now);
-  const middle = Math.round((header.left + header.right) / 2);
+  const rects = headerRects(layout);
   const elements: Element[] = [];
-  elements.push(await box(parts.date, {x: header.left, y: header.top + 20, width: middle - 120 - header.left, height: 60}, DATE_FONT, 'header', ref.date, true));
-  elements.push(await box(parts.week, {x: middle - 100, y: header.top + 26, width: 200, height: 50}, WEEK_FONT, 'week', ref.date));
-  elements.push(await box(parts.refreshed, {x: header.right - 260, y: header.top + 36, width: 260, height: 40}, REFRESHED_FONT, 'refreshed', ref.date));
+  elements.push(await box(parts.date, rects.date, HEADER_FONTS.date, 'header', ref.date, true));
+  elements.push(await box(parts.week, rects.week, HEADER_FONTS.week, 'week', ref.date));
+  elements.push(await box(parts.refreshed, rects.refreshed, HEADER_FONTS.refreshed, 'refreshed', ref.date));
   // Every meeting of the day takes its column, the written ones too: their bars stand beside each other.
   for (let index = 0; index < meetings.length; index++) {
     const meeting = meetings[index];
@@ -131,7 +139,7 @@ export async function writePrinted(
   }
   const lines = printedLines(content.todos, layout.values.printedTodos);
   if (lines.length > 0) {
-    elements.push(await box(lines.join('\n'), {x: printed.left, y: printed.top + 8, width: printed.right - printed.left, height: printed.bottom - printed.top - 8}, layout.values.todoFont, 'todos', ref.date));
+    elements.push(await box(lines.join('\n'), printedRect(layout), layout.values.todoFont, 'todos', ref.date));
   }
   await replaceManaged(ref.path, ref.page, PRINT_PREFIX, elements, options.inOpenNote ?? false);
   log('dayPage: printed', `page=${ref.page}`, `layout=${layout.code}`, `meetings=${meetings.length}`, `todos=${lines.length}`);

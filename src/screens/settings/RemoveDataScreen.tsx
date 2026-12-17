@@ -34,7 +34,7 @@ import CheckToggle from './CheckToggle';
 
 /** Listed at the bottom: what this screen never touches, and why (§3). */
 const STAYS = [
-  'Notes Kept created - they hold your handwriting. Delete them in the file manager if you want.',
+  'Notes Kept created, the Days notes too - they hold your handwriting. Delete them in the file manager if you want.',
   "Kept's mark icons, keywords and headings inside your notes - they are part of the notes.",
   'Empty folders Kept created, and archive PDFs - yours to keep or delete.',
   'Runtime permissions - the Supernote resets them when you uninstall.',

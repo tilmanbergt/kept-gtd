@@ -3,11 +3,11 @@
  * technical-design-day-page-layouts.md §3.4, L8-L14): the header (date in bold, week in the
  * middle, when it was last refreshed), meetings as bars with a one-line title, and a few of Daily's
  * todos - chosen by the layout's "From", in Kept's order, at most the layout's count, the last line
- * "+ n more in Kept" when there are more. Pure.
+ * "+ n more in Kept" when there are more; and the settings preview's overlay of the same. Pure.
  */
 import {formatClock, formatFullDate} from '../dateFormat';
 import {isoWeekOf} from '../weekDate';
-import {DayLayout, MAX_PRINTED, minutesOf, PrintFrom, slotBand} from './layout';
+import {DayLayout, MAX_PRINTED, minutesOf, PrintFrom, slotBand, TemplateLine, TemplateText} from './layout';
 
 /** The most todos a page prints (a layout offers up to this). */
 export const MAX_PRINTED_TODOS = MAX_PRINTED;
@@ -133,4 +133,71 @@ export function barStrip(layout: DayLayout): {left: number; right: number} {
 export function shortened(title: string, chars: number): string {
   if (title.length <= chars) {return title;}
   return `${title.slice(0, Math.max(0, chars - 1)).trimEnd()}…`;
+}
+
+type Rect = {x: number; y: number; width: number; height: number};
+
+/** The header's fonts: date, week, last refresh (L8). */
+export const HEADER_FONTS = {date: 40, week: 30, refreshed: 24};
+
+/** Where the header's three parts stand: date left, week in the middle, last refresh right (L8). */
+export function headerRects(layout: DayLayout): {date: Rect; week: Rect; refreshed: Rect} {
+  const {header} = layout;
+  const middle = Math.round((header.left + header.right) / 2);
+  return {
+    date: {x: header.left, y: header.top + 20, width: middle - 120 - header.left, height: 60},
+    week: {x: middle - 100, y: header.top + 26, width: 200, height: 50},
+    refreshed: {x: header.right - 260, y: header.top + 36, width: 260, height: 40},
+  };
+}
+
+/** The printed todos' text box: the printed area under its top gap. */
+export function printedRect(layout: DayLayout): Rect {
+  const {printed} = layout;
+  return {x: printed.left, y: printed.top + 8, width: printed.right - printed.left, height: printed.bottom - printed.top - 8};
+}
+
+/** What the settings preview shows on top of the template: today's header, meetings and printed todos. */
+export interface PreviewContent {
+  date: string;
+  refreshedAt: Date;
+  meetings: ReadonlyArray<{start: string; end: string; title: string}>;
+  todos: readonly string[];
+}
+
+/** About how many characters of `font` fit `width` page px (the preview has no native measurement). */
+function charsIn(width: number, font: number): number {
+  return Math.max(1, Math.floor(width / (font * 0.6)));
+}
+
+/**
+ * The settings preview's overlay (§3.5): Kept's printed elements as black lines and texts in the
+ * template spec's own terms, drawn by the same renderer - header, bars with their titles, printed
+ * todos. Texts are placed at their box's top-left plus the font size (the renderer's baseline).
+ */
+export function previewOverlay(layout: DayLayout, content: PreviewContent): {lines: TemplateLine[]; texts: TemplateText[]} {
+  const lines: TemplateLine[] = [];
+  const texts: TemplateText[] = [];
+  const at = (rect: Rect, text: string, size: number, bold = false) => texts.push({x: rect.x, y: rect.y + size, text: shortened(text, charsIn(rect.width, size)), size, grey: 0, bold});
+  const parts = headerParts(content.date, content.refreshedAt);
+  const rects = headerRects(layout);
+  at(rects.date, parts.date, HEADER_FONTS.date, true);
+  at(rects.week, parts.week, HEADER_FONTS.week);
+  at(rects.refreshed, parts.refreshed, HEADER_FONTS.refreshed);
+  const bars = meetingBars(content.meetings, layout);
+  content.meetings.forEach((meeting, i) => {
+    const bar = bars[i];
+    const left = barLeft(layout, bar.column);
+    const top = Math.round(bar.top) + 2;
+    const bottom = Math.max(top + BAR.width, Math.round(bar.bottom) - 2);
+    lines.push({x1: left + BAR.width / 2, y1: top, x2: left + BAR.width / 2, y2: bottom, width: BAR.width, grey: 0});
+    lines.push({x1: left, y1: top + 2, x2: left + BAR.width + BAR.tick, y2: top + 2, width: 4, grey: 0});
+    at(barTitleRect(layout, bar, layout.values.meetingFont), meeting.title, layout.values.meetingFont);
+  });
+  const rect = printedRect(layout);
+  const size = layout.values.todoFont;
+  printedLines(content.todos, layout.values.printedTodos).forEach((line, i) => {
+    at({...rect, y: rect.y + i * Math.round(size * 1.8)}, line, size);
+  });
+  return {lines, texts};
 }

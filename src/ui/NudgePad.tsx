@@ -16,6 +16,7 @@
  */
 import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {stepButtonStyles} from './StepperRow';
 import {COLORS, FONT} from './theme';
 
 interface SelectedPiece {
@@ -104,11 +105,11 @@ export default function NudgePad({piece, onNudge, onStepChange, onFontDelta, onM
                 disabled={disabled}
                 onPress={() => onStepChange(s)}
                 style={[
-                  styles.stepButton,
+                  stepButtonStyles.stepButton,
                   {borderColor},
                   s === step && styles.stepButtonActive,
                 ]}>
-                <Text style={[styles.stepButtonText, {color: s === step ? COLORS.accentText : textColor}]}>
+                <Text style={[stepButtonStyles.stepButtonText, {color: s === step ? COLORS.accentText : textColor}]}>
                   {s}px
                 </Text>
               </Pressable>
@@ -119,11 +120,11 @@ export default function NudgePad({piece, onNudge, onStepChange, onFontDelta, onM
             Font{piece ? ` — ${piece.fontSize}` : ''}
           </Text>
           <View style={styles.stepToggle}>
-            <Pressable disabled={disabled} onPress={() => onFontDelta(-1)} style={[styles.stepButton, {borderColor}]} hitSlop={6}>
-              <Text style={[styles.stepButtonText, {color: textColor}]}>−</Text>
+            <Pressable disabled={disabled} onPress={() => onFontDelta(-1)} style={[stepButtonStyles.stepButton, {borderColor}]} hitSlop={6}>
+              <Text style={[stepButtonStyles.stepButtonText, {color: textColor}]}>−</Text>
             </Pressable>
-            <Pressable disabled={disabled} onPress={() => onFontDelta(1)} style={[styles.stepButton, {borderColor}]} hitSlop={6}>
-              <Text style={[styles.stepButtonText, {color: textColor}]}>+</Text>
+            <Pressable disabled={disabled} onPress={() => onFontDelta(1)} style={[stepButtonStyles.stepButton, {borderColor}]} hitSlop={6}>
+              <Text style={[stepButtonStyles.stepButtonText, {color: textColor}]}>+</Text>
             </Pressable>
           </View>
 
@@ -134,16 +135,16 @@ export default function NudgePad({piece, onNudge, onStepChange, onFontDelta, onM
             <Pressable
               disabled={disabled}
               onPress={() => onMaxWidthDelta(-MAX_WIDTH_STEP)}
-              style={[styles.stepButton, {borderColor}]}
+              style={[stepButtonStyles.stepButton, {borderColor}]}
               hitSlop={6}>
-              <Text style={[styles.stepButtonText, {color: textColor}]}>−</Text>
+              <Text style={[stepButtonStyles.stepButtonText, {color: textColor}]}>−</Text>
             </Pressable>
             <Pressable
               disabled={disabled}
               onPress={() => onMaxWidthDelta(MAX_WIDTH_STEP)}
-              style={[styles.stepButton, {borderColor}]}
+              style={[stepButtonStyles.stepButton, {borderColor}]}
               hitSlop={6}>
-              <Text style={[styles.stepButtonText, {color: textColor}]}>+</Text>
+              <Text style={[stepButtonStyles.stepButtonText, {color: textColor}]}>+</Text>
             </Pressable>
           </View>
         </View>
@@ -227,18 +228,7 @@ const styles = StyleSheet.create({
   stepToggle: {
     flexDirection: 'row',
   },
-  stepButton: {
-    borderWidth: 1,
-    borderRadius: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    marginRight: 4,
-  },
   stepButtonActive: {
     backgroundColor: COLORS.accent,
-  },
-  stepButtonText: {
-    fontSize: FONT.small,
-    fontWeight: '600',
   },
 });
