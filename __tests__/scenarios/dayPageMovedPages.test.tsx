@@ -106,7 +106,8 @@ scenario('A dot in the gutter replaces a meeting only at the lower end of its li
   when('I put a dot in the gutter at 14:45', () => write(0, [gutterDot('14:45')]));
   then('nothing is replaced', () => expect(rowBox(0, '2026-12-15-s14:00')).toBeUndefined());
   when('I put a dot at the line\'s lower end', () => write(0, [gutterDot('15:30')]));
-  then('the meeting is a text box with its times', () => {
-    expect(rowBox(0, '2026-12-15-s14:00')?.textBox?.textContentFull).toBe('14:00 – 15:30 Sync Mieke');
+  then('the meeting is a bar with its title, as a printed one', () => {
+    expect(rowBox(0, '2026-12-15-s14:00')?.textBox?.textContentFull).toBe('Sync Mieke');
+    expect(device().sdk.pageElements(DAYS_NOTE, 0).some(el => el.userData === 'kept:day:rowbar:2026-12-15-s14:00')).toBe(true);
   });
 });

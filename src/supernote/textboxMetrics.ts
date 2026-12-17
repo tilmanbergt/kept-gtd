@@ -141,3 +141,35 @@ export async function measureTextHeight(
     return fallbackMeasurement(text, widthPx, fontSizePx);
   }
 }
+
+/** Estimated width of one line when no measurement is available (a little wide, so titles are cut rather than wrapped). */
+const FALLBACK_CHAR_WIDTH = 0.6;
+
+/** Whether `text` fits on one line `widthPx` wide at `fontSizePx`. */
+async function fitsOneLine(text: string, widthPx: number, fontSizePx: number): Promise<boolean> {
+  const m = await measureTextHeight(text, 10000, fontSizePx);
+  const natural = m.source === 'native' ? m.maxLineWidthPx : text.length * fontSizePx * FALLBACK_CHAR_WIDTH;
+  return natural + TEXT_MEASURE_WIDTH_ADJUSTMENT_PX <= widthPx;
+}
+
+/**
+ * `text` shortened with "…" until it fits on one line `widthPx` wide at `fontSizePx` (the day
+ * page's meeting titles, layouts design L9). `shorten(text, chars)` builds a candidate.
+ */
+export async function oneLine(text: string, widthPx: number, fontSizePx: number, shorten: (text: string, chars: number) => string): Promise<string> {
+  if (await fitsOneLine(text, widthPx, fontSizePx)) return text;
+  let low = 1;
+  let high = text.length - 1;
+  let best = shorten(text, 1);
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = shorten(text, mid);
+    if (await fitsOneLine(candidate, widthPx, fontSizePx)) {
+      best = candidate;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
+}

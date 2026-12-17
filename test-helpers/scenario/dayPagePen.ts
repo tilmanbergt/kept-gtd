@@ -5,7 +5,8 @@
  * helper takes the layout of the page written on; without one, the layout a new page gets.
  */
 import {act} from '@testing-library/react-native';
-import {computeLayout, DayLayout, LEGACY_V1, lineBand, yOfTime} from '../../src/domain/dayPage/layout';
+import {computeLayout, DayLayout, DEFAULT_LAYOUT_VALUES, lineBand, yOfTime} from '../../src/domain/dayPage/layout';
+import {barLeft} from '../../src/domain/dayPage/printed';
 import {whenDayPageIdle} from '../../src/storage/dayPage/capture';
 import {device} from '../fakeDevice/device';
 import {PenStroke} from '../fakeDevice/fakePen';
@@ -13,8 +14,8 @@ import {settle} from './app';
 
 export const DAYS_NOTE = '/storage/emulated/0/Note/Days/Days 2026.note';
 
-/** The layout a new page gets when nothing else is set. */
-export const NEW_PAGE_LAYOUT: DayLayout = computeLayout(LEGACY_V1);
+/** The layout a new page gets when nothing else is set (the default Workday). */
+export const NEW_PAGE_LAYOUT: DayLayout = computeLayout(DEFAULT_LAYOUT_VALUES);
 
 const line = (x1: number, y1: number, x2: number, y2: number) => [
   {x: x1, y: y1},
@@ -25,8 +26,9 @@ const line = (x1: number, y1: number, x2: number, y2: number) => [
 /** `words` written on writing line `index`, one stroke per word (with that word as its text). */
 export function rowStrokes(index: number, words: string[], l: DayLayout = NEW_PAGE_LAYOUT): PenStroke[] {
   const top = lineBand(l, index).top;
+  const step = Math.min(110, Math.floor((l.right.right - l.boxMargin.right - 120) / Math.max(1, words.length)));
   return words.map((word, i) => {
-    const left = l.boxMargin.right + 20 + i * 110;
+    const left = l.boxMargin.right + 20 + i * step;
     return {points: line(left, top + 30, left + 90, top + 62), text: word};
   });
 }
@@ -126,5 +128,22 @@ export function insertDayPageAt(at: number, date: string, template = device().sd
 export function gutterDot(time: string, l: DayLayout = NEW_PAGE_LAYOUT): PenStroke {
   const x = l.gutter.left + 24;
   const y = yOfTime(l, time) - 4;
+  return {points: [{x, y}, {x: x + 4, y: y + 4}]};
+}
+
+/** A meeting Kept drew on `page` of `path`: where its title starts and whether its bar is there (role `meeting`/`row`). */
+export function meetingOnPage(path: string, page: number, title: string): {top: number; bar: boolean} | null {
+  const elements = device().sdk.pageElements(path, page);
+  const box = elements.find(el => (el.textBox?.textContentFull ?? '').includes(title));
+  if (!box?.userData) {return null;}
+  const rect = (box.textBox as unknown as {textRect?: {top: number}}).textRect;
+  const barMarker = box.userData.replace(/:(meeting|row):/, ':$1bar:');
+  return {top: rect?.top ?? -1, bar: elements.some(el => el.userData === barMarker && el.type === 700)};
+}
+
+/** A dot at the lower end of a meeting's bar (the bars' strip at the slots' left) at `time`'s height. */
+export function barEndDot(time: string, l: DayLayout = NEW_PAGE_LAYOUT): PenStroke {
+  const x = barLeft(l, 0) + 2;
+  const y = yOfTime(l, time) - 8;
   return {points: [{x, y}, {x: x + 4, y: y + 4}]};
 }

@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-337 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+341 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -655,13 +655,23 @@ Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#schedule-and
 
 ## Day page
 
-### A page made with an older layout is read with its own grid
+### + Page on a Saturday makes the page with the Weekend layout
 
-- **Given** today's page was made with a layout of 6-21 and 7 mm lines
-- **When** I write "Call Lena" on its line 9 and draw the box there
-- **Then** the todo is filed and its box turns black
+- **Given** Workday is for Monday to Friday and Weekend for Saturday and Sunday; it is Saturday
+- **When** I tap "+ Page" on Daily
+- **Then** the page has Weekend's template, and the registry holds its values
 
-Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#writing-a-todo`
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#the-page`
+
+### A page keeps its layout after the layout changed
+
+- **Given** today's page was made with Workday (8 mm lines)
+- **And** then Workday's lines were changed to 7 mm
+- **When** I write "Call Lena" on the old page's line 12 and box it
+- **Then** the row is read with the page's own grid: filed, box black
+- **And** the page kept its template
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#the-page`
 
 ### A page made before layouts (day-page-a5x-v1.png) still captures
 
@@ -679,6 +689,36 @@ Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#writin
 - **And** Kept opens again without an error
 
 Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#the-page`
+
+### With a context chosen on Daily, the page prints only its todos; Due only prints the due ones, overdue first
+
+- **Given** Garden and Team have Next and due todos, and "Work" (Team) is chosen on Daily
+- **When** I start today's page
+- **Then** only Team's todos are printed: due ones first, then the rest
+- **When** the layout prints "Due only" and Kept opens over the page
+- **Then** only what is due today or earlier is printed
+- **When** no context is chosen
+- **Then** every due todo is printed, overdue first
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#printed-todos`
+
+### A todo written on today's page is not printed on it
+
+- **Given** today's page is open; Garden has "Buy bulbs" as a Next todo
+- **When** I write "Call Lena #GA #next" on the page, box it, and Kept opens over the page again
+- **Then** Garden has the todo, and the page prints the others but not it
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#printed-todos`
+
+### A meeting written in the gutter becomes a bar like a printed one; a dot at the bar's end takes an edited title
+
+- **Given** today's page is open
+- **When** I write "Sync Mieke" at 14:00, draw a gutter line to 15:30 and a dot at its end
+- **Then** the gutter line and the title ink are gone; a bar and the title stand at 14:00
+- **When** I change the title to "Sync Mieke garden" and put a dot at the bar's lower end
+- **Then** the meeting takes the new title
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#meetings-as-bars`
 
 ### After an earlier day's page was put in front, a row on it is filed with that day
 
@@ -718,7 +758,7 @@ Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#wri
 - **When** I put a dot in the gutter at 14:45
 - **Then** nothing is replaced
 - **When** I put a dot at the line's lower end
-- **Then** the meeting is a text box with its times
+- **Then** the meeting is a bar with its title, as a printed one
 
 Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#replacing-the-handwriting`
 

@@ -3,6 +3,8 @@ import {expectNotShows, expectShows, openApp, reopenApp, tap} from '../../test-h
 import {fixedClock} from '../../test-helpers/scenario/clock';
 import {areaFile, dataFile, loggedErrors, pageKeywords, pageTexts, putFile} from '../../test-helpers/scenario/files';
 import {and, given, scenario, then, when} from '../../test-helpers/scenario/scenario';
+import {meetingOnPage, NEW_PAGE_LAYOUT as L} from '../../test-helpers/scenario/dayPagePen';
+import {yOfTime} from '../../src/domain/dayPage/layout';
 
 // The Page pill on Daily (docs/dev/history/technical-design-day-page.md §3.2, §3.3, §5.2, §7.1;
 // requirements R1, R2, R6, R14-R16).
@@ -45,9 +47,8 @@ scenario('"+ Page" starts today\'s page in a new yearly note, with Kept\'s eleme
   });
   and('the page holds the header, the meeting in its hour and the printed todo', () => {
     const texts = pageTexts(NOTE_2026, 0);
-    expect(texts).toContain('Tue 15 Dec 2026 · Week 51');
-    expect(texts).toContain('Refreshed 9:00');
-    expect(texts.some(t => t.includes('Planting plan') && t.startsWith('10:00'))).toBe(true);
+    expect(texts).toEqual(expect.arrayContaining(['Tue 15 Dec 2026', 'Week 51', 'Refreshed 9:00']));
+    expect(meetingOnPage(NOTE_2026, 0, 'Planting plan')).toEqual({top: yOfTime(L, '10:00') + 2, bar: true});
     expect(texts).toContain('☐ Buy bulbs');
     expect(loggedErrors()).toEqual([]);
   });
@@ -105,9 +106,8 @@ scenario('Opened from the day page, the pill leads back to it, and the page foll
     expect(device().sdk.opened.at(-1)).toEqual({path: NOTE_2026, page: 0});
   });
   and('the meeting stands at its new hour on the page', () => {
-    const texts = pageTexts(NOTE_2026, 0);
-    expect(texts.some(t => t.startsWith('14:00') && t.includes('Planting plan'))).toBe(true);
-    expect(texts.some(t => t.startsWith('10:00'))).toBe(false);
+    expect(meetingOnPage(NOTE_2026, 0, 'Planting plan')).toEqual({top: yOfTime(L, '14:00') + 2, bar: true});
+    expect(pageTexts(NOTE_2026, 0).filter(t => t.includes('Planting plan'))).toHaveLength(1);
   });
 });
 

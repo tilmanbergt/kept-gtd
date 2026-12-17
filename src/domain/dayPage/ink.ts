@@ -7,7 +7,8 @@
  * - a *box*: a small, roughly square stroke in a writing line's box margin - commits the row; a
  *   tall box that clearly covers two or three lines commits them as one todo;
  * - a *gutter line*: a tall, narrow stroke in the schedule's gutter - commits a meeting;
- * - a *dot*: a tiny stroke in the box margin or the gutter - confirms (R9) or re-reads (R9a);
+ * - a *dot*: a tiny stroke in the box margin, the gutter or the meeting bars' strip at the slots'
+ *   left - confirms (R9) or re-reads (R9a; at a bar's lower end, layouts design L10);
  * - a *trail*: the lasso's own trail; everything else is *ink*.
  *
  * Every rule takes the page's layout (technical-design-day-page-layouts.md §3.1); the size
@@ -16,6 +17,7 @@
  */
 import type {PxRect} from '../marks';
 import {clockOf, DayLayout, lineBand, lineIndexAt, minutesOf, SNAP_MINUTES, slotTimeAt, zoneOf} from './layout';
+import {barStrip} from './printed';
 
 /** The pen colours Kept sets on the user's commit stroke (D16; the NOTE app's grey values). */
 export const PEN = {black: 0x00, darkGrey: 0x9d, lightGrey: 0xc9} as const;
@@ -58,6 +60,11 @@ export function isDotSized(rect: PxRect): boolean {
 export function classifyStroke(layout: DayLayout, {rect, trail = false}: ClassifiedInput): StrokeClass {
   if (trail) {return 'trail';}
   const zone = zoneOf(layout, rect);
+  if (zone === 'slot') {
+    const strip = barStrip(layout);
+    const x = centreX(rect);
+    return isDotSized(rect) && x >= strip.left && x < strip.right ? 'dot' : 'ink';
+  }
   if (zone !== 'box' && zone !== 'gutter') {return 'ink';}
   if (isDotSized(rect)) {return 'dot';}
   const w = width(rect);

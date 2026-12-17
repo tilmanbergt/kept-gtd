@@ -41,7 +41,7 @@ scenario('Day page on: its settings show and are stored, Redraw template draws t
   then('each choice is stored', async () => {
     const {dayPage} = await storedSettings();
     expect(dayPage.replaceMode).toBe('immediate');
-    expect(dayPage.printedTodos).toBe(3);
+    expect(dayPage.layouts[0].printedTodos).toBe(3);
     expect(dayPage.colourFeedback).toBe(false);
   });
   when('I type a folder outside Note and save', async () => {

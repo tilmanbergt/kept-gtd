@@ -212,7 +212,7 @@ export default function Settings({initialTab, onSwitchProfile, startSetup = fals
   /** The day page's settings (Settings → Features → Day page): stored at once, mirrored into the draft. */
   const saveDayPage = async (next: DayPageSettings) => {
     setValues(v => ({...v, dayPage: next}));
-    log('Settings: day page changed', next.replaceMode, `printed=${next.printedTodos}`, `colour=${next.colourFeedback}`);
+    log('Settings: day page changed', next.replaceMode, `layouts=${next.layouts.length}`, `colour=${next.colourFeedback}`);
     await patchSettings({dayPage: next});
   };
 

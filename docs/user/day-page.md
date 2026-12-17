@@ -10,10 +10,27 @@ All pages of a year are in one note, `Days 2026.note`, in the folder `Note/Days`
 
 The page is drawn on a day template in `MyStyle/kept-gtd` (`day-page-a5x-….png`, one per page layout; a page keeps the template it was made with):
 
-- *Header*: the date and week at the top, and when Kept last refreshed the page ("Refreshed 9:05").
-- *Hours* 7 to 20 on the left. Kept prints its own meetings of that day in their hours - not those from Google Calendar.
-- *Printed todos* top right: up to five todos of [Daily](daily.md)'s Next, then "+ 3 more in Kept".
-- *Writing lines* on the right, each with a small box at its left end.
+- *Header*: the date in bold on the left, the week ("Week 51") in the middle, and when Kept last refreshed the page ("Refreshed 9:05") on the right.
+- *Hours* on the left, 7 to 20 unless the page's layout shows others, with a light tick at each quarter hour and a dashed line at each half hour. Kept prints its own meetings of that day there [as bars](day-page.md#meetings-as-bars) - not those from Google Calendar.
+- *Printed todos* top right: a few of [Daily](daily.md)'s todos, see [Printed todos](day-page.md#printed-todos).
+- *Writing lines* on the right, each with a small box guide at its left end.
+
+## Meetings as bars
+
+Each meeting of the day is a black bar in the slots, from its start to its end, with a short tick at its start and its title beside it on one line - a title too long for the slot ends with "…". A meeting without an end gets an hour. Meetings that overlap stand side by side, each with its own bar.
+
+A meeting you [write on the page](day-page.md#writing-a-meeting) looks the same once its handwriting is [replaced](day-page.md#replacing-the-handwriting).
+
+## Printed todos
+
+The page prints a few todos under the header, so the day starts with them in view:
+
+- *From*: **Next** prints [Daily](daily.md)'s Next list (`#next` and those due today, tomorrow or earlier; never waiting, someday or done); **Due only** prints those due today or earlier; **Nothing** prints none.
+- The context chosen on Daily at the time applies, with its Show and Except, as on Daily; with no context, every todo counts.
+- Overdue and due today come first, then due tomorrow, then the rest in Daily's order. When more are there than fit, the last line says "+ 3 more in Kept".
+- A todo you wrote on this very page isn't printed on it again.
+
+Today's page prints them anew whenever Kept opens over it, so they follow what you did in Kept.
 
 ## The Page pill
 
@@ -76,7 +93,7 @@ With **Colour feedback** off in [the settings](day-page.md#settings), Kept chang
 
 ## Replacing the handwriting
 
-Once a line is filed, Kept can put typed text in its place: your handwriting of that line, the box you drew and the dot go, and a text box takes their place - a todo written like the printed todos (`☐ Call Lena`, the `☐` where your box was; the todo stays open), a meeting with its times beside its gutter line. When that happens is set under **Replace handwriting with text** in [the settings](day-page.md#settings):
+Once a line is filed, Kept can put typed text in its place: your handwriting of that line, the box or gutter line you drew and the dot go, and Kept's version takes their place - a todo as a text box written like the printed todos (`☐ Call Lena`, the `☐` where your box was; the todo stays open), a meeting as a bar with its title, like [a printed one](day-page.md#meetings-as-bars). When that happens is set under **Replace handwriting with text** in [the settings](day-page.md#settings):
 
 - **On a dot** (the default): put a small dot inside the black box (for a meeting, at the lower end of its gutter line).
 - **Immediately**: as soon as the line is filed.
@@ -84,7 +101,7 @@ Once a line is filed, Kept can put typed text in its place: your handwriting of 
 
 A dot in a light-grey box does nothing; a line that wasn't read stays handwriting.
 
-The text box is yours to correct: change its text in the note, then put a dot in the margin in front of it (for a meeting, at the lower end of its gutter line), and Kept changes the todo or meeting to match (an abbreviation you add moves it there). Without a dot, the edit is taken the next time Kept opens over the page. If the todo was changed in Kept as well since, Kept's version wins: the text box is written again and the status line says "1 edit on the page not taken: changed in Kept".
+The text box is yours to correct: change its text in the note, then put a dot in the margin in front of it (for a meeting, at the lower end of its bar), and Kept changes the todo or meeting to match (an abbreviation you add moves it there). Without a dot, the edit is taken the next time Kept opens over the page. If the todo was changed in Kept as well since, Kept's version wins: the text box is written again and the status line says "1 edit on the page not taken: changed in Kept".
 
 ## Settings
 

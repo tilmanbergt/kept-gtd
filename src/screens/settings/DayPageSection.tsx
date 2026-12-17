@@ -11,8 +11,8 @@ import {
   normaliseDayFolder,
   REPLACE_MODE_LABELS,
   ReplaceMode,
+  valuesOf,
 } from '../../domain/dayPage/dayPageSettings';
-import {LEGACY_V1} from '../../domain/dayPage/layout';
 import {MAX_PRINTED_TODOS} from '../../domain/dayPage/printed';
 import {dayTemplateDrawnText} from '../../domain/fileChangeText';
 import {displayPath} from '../../supernote/devicePaths';
@@ -66,7 +66,7 @@ export default function DayPageSection({dayPage, onChange, textColor, borderColo
   const redraw = async () => {
     setDrawing(true);
     try {
-      const {path} = await ensureTemplate(LEGACY_V1, {redraw: true});
+      const {path} = await ensureTemplate(valuesOf(dayPage.layouts[0]), {redraw: true});
       setMessage({kind: 'success', text: dayTemplateDrawnText(path.slice(path.lastIndexOf('/') + 1), displayPath(TEMPLATE_FOLDER))});
     } catch (e) {
       logError('DayPageSection: redraw template failed', errorMessage(e));
@@ -109,7 +109,14 @@ export default function DayPageSection({dayPage, onChange, textColor, borderColo
         <Text style={[styles.label, {color: textColor}]}>Todos printed on the page</Text>
         <View style={styles.toggleRowInline}>
           {Array.from({length: MAX_PRINTED_TODOS + 1}, (_, n) => (
-            <CheckToggle key={n} inline label={String(n)} checked={dayPage.printedTodos === n} onPress={() => store({...dayPage, printedTodos: n})} textColor={textColor} />
+            <CheckToggle
+              key={n}
+              inline
+              label={String(n)}
+              checked={dayPage.layouts[0].printedTodos === n}
+              onPress={() => store({...dayPage, layouts: [{...dayPage.layouts[0], printedTodos: n}, ...dayPage.layouts.slice(1)]})}
+              textColor={textColor}
+            />
           ))}
         </View>
       </View>

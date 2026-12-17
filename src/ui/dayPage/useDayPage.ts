@@ -7,8 +7,7 @@
  * line; the pill itself only shows the state.
  */
 import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
-import {DayPageSettings, dayPageOf} from '../../domain/dayPage/dayPageSettings';
-import {LEGACY_V1} from '../../domain/dayPage/layout';
+import {DayPageSettings, dayPageOf, layoutForDate, valuesOf} from '../../domain/dayPage/dayPageSettings';
 import {dayNoteName, yearOf} from '../../domain/dayPage/pageRef';
 import {formatFullDate} from '../../domain/dateFormat';
 import {dayPageCreatedText} from '../../domain/fileChangeText';
@@ -116,7 +115,8 @@ export function useDayPage(date: string, settings: GtdParaSettings | null): DayP
     setBusy(true);
     try {
       const dayPage = dayPageOf(settings);
-      const {ref: created, createdNote} = await createDayPage(dayPage, date, LEGACY_V1);
+      // L1: the page gets its weekday's layout.
+      const {ref: created, createdNote} = await createDayPage(dayPage, date, valuesOf(layoutForDate(dayPage, date)));
       await printOnto(settings, dayPage, created);
       setRef(created);
       setState('exists');

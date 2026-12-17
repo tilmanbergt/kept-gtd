@@ -15,6 +15,7 @@ import {modulesOf} from '../../domain/features';
 import {dayPageOf, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, linesOfBox, MAX_BOX_LINES, PEN, PlacedStroke, StrokeClass} from '../../domain/dayPage/ink';
 import {DayLayout, PAGE, slotBand, yOfTime, zoneOf} from '../../domain/dayPage/layout';
+import type {MeetingBar} from '../../domain/dayPage/printed';
 import {isDayNotePath} from '../../domain/dayPage/pageRef';
 import {normalizeNotePath} from '../../domain/returnContext';
 import {Effect, onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, Row, rowId, Step} from '../../domain/dayPage/rows';
@@ -41,6 +42,7 @@ import {loadSettings} from '../settingsStorage';
 import {dateOfDayPage, findDayPage, forgetDayPages} from './dayNote';
 import {fileRow, itemAsWritten, keptVersion} from './filing';
 import {layoutOfPage} from './pageLayout';
+import {barOfMeeting, printedContent} from './refresh';
 import {forgetTemplateRegistry} from './template';
 import {readRowBox, replaceRow, rewriteRowBox} from './rowWrites';
 import {flushRecord, forgetRecord, getRow, putRow, rowsOfDay, rowsWhere} from './record';
@@ -292,7 +294,7 @@ async function onDotStroke(job: Job, rect: NonNullable<RecordEntry['rect']>): Pr
     const line = lineOfBox(job.layout, rect);
     row = line === null ? null : rows.find(r => r.kind === 'todo' && spans(r, line)) ?? null;
   } else {
-    // A dot at the lower end of a meeting's gutter line (where the line ended, else its end time).
+    // A dot at the lower end of a meeting's gutter line or bar (where the line ended, else its end time).
     const y = (rect.top + rect.bottom) / 2;
     row = rows.find(r => {
       if (r.kind !== 'meeting' || !r.end) {return false;}
@@ -346,10 +348,11 @@ async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null>
     }
     case 'replace':
       {
-        // A todo's ink, the box the user drew and the dot make way for the text box (`☐ …` stands
-        // where the box was); a meeting keeps its gutter line, which shows its time on the page.
-        const commit = row.kind === 'todo' ? rectOfNum(row, row.commitNum) : null;
-        await withGate(() => replaceRow(job.layout, row, job.page, job.path, [...inkRects(row), ...(commit ? [commit] : []), ...(job.dotRect ? [job.dotRect] : [])]));
+        // The ink, the stroke that committed the row and the dot make way for Kept's version: a
+        // todo's text box (`☐ …` where the box was), a meeting's bar and title (layouts design L10).
+        const commit = rectOfNum(row, row.commitNum);
+        const bar = row.kind === 'meeting' ? meetingBarOf(job, row) : null;
+        await withGate(() => replaceRow(job.layout, row, job.page, job.path, [...inkRects(row), ...(commit ? [commit] : []), ...(job.dotRect ? [job.dotRect] : [])], bar));
       }
       return {row: onReplaced(row), effects: []};
     case 'readBack':
@@ -359,6 +362,12 @@ async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null>
       await closeMarkQuietly(effect.markId);
       return null;
   }
+}
+
+/** A meeting row's bar: its times, its column beside the day's other meetings (as refresh.ts prints them). */
+function meetingBarOf(job: Job, row: Row): MeetingBar {
+  const day = printedContent(job.settings, row.date, 'none', null).meetings;
+  return barOfMeeting(job.layout, day, row.start ?? '', row.end ?? '');
 }
 
 /** The item texts of the other rows of the row's day (a renamed todo is found without taking theirs). */
@@ -612,7 +621,7 @@ async function keptWins(job: Job, row: Row, otherTexts: string[]): Promise<void>
     log('dayPage window: Kept\'s version not found, text box left', row.kind);
     return;
   }
-  await withGate(() => rewriteRowBox(job.layout, row, job.page, job.path, item.text));
+  await withGate(() => rewriteRowBox(job.layout, row, job.page, job.path, item.text, row.kind === 'meeting' ? meetingBarOf(job, row) : null));
   await putRow({...row, item, text: item.text, error: null});
   log('dayPage window: text box rewritten', row.kind);
 }
