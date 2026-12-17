@@ -6,7 +6,7 @@
  * `kept:day:row:<id>`. Only in the note open in NOTE (page-level calls); the caller holds the
  * page-write gate.
  */
-import {BOX_MARGIN, lineTextRect, slotBand, SLOTS} from '../../domain/dayPage/layout';
+import {DayLayout, lineTextRect, slotBand} from '../../domain/dayPage/layout';
 import type {Row} from '../../domain/dayPage/rows';
 import {formatTimeSpan} from '../../domain/dateFormat';
 import {managedUserData, parseManagedUserData} from '../../domain/managedElements';
@@ -28,25 +28,26 @@ export function rowBoxText(row: Row, text: string): string {
 }
 
 /** Where a row's text box goes. */
-function boxRect(row: Row): {x: number; y: number; width: number; height: number} {
+function boxRect(layout: DayLayout, row: Row): {x: number; y: number; width: number; height: number} {
   if (row.kind === 'todo' && row.line !== null) {
     // From the box margin on: the typed `☐` stands where the drawn box was.
     // Over every line the box covered (a todo written over several lines).
-    const r = lineTextRect(row.line);
-    const bottom = lineTextRect(row.line + (row.lines ?? 1) - 1).bottom;
-    return {x: BOX_MARGIN.left + 8, y: r.top + 14, width: r.right - BOX_MARGIN.left - 16, height: bottom - r.top - 20};
+    const r = lineTextRect(layout, row.line);
+    const bottom = lineTextRect(layout, row.line + (row.lines ?? 1) - 1).bottom;
+    const inset = Math.round(layout.linePx / 6);
+    return {x: layout.boxMargin.left + 8, y: r.top + inset, width: r.right - layout.boxMargin.left - 16, height: bottom - r.top - inset - 6};
   }
-  const band = slotBand(row.start ?? '', row.end ?? '');
-  return {x: SLOTS.left + 8, y: band.top + 4, width: SLOTS.right - SLOTS.left - 16, height: Math.max(40, band.bottom - band.top - 8)};
+  const band = slotBand(layout, row.start ?? '', row.end ?? '');
+  return {x: layout.slots.left + 8, y: band.top + 4, width: layout.slots.right - layout.slots.left - 16, height: Math.max(40, band.bottom - band.top - 8)};
 }
 
-function rowElement(row: Row, page: number, text: string): Promise<Element> {
-  return buildTextboxElement({text: rowBoxText(row, text), ...boxRect(row), fontSize: ROW_FONT, userData: managedUserData(ROW_PREFIX, 'row', row.id), pageNum: page, editable: true});
+function rowElement(layout: DayLayout, row: Row, page: number, text: string): Promise<Element> {
+  return buildTextboxElement({text: rowBoxText(row, text), ...boxRect(layout, row), fontSize: ROW_FONT, userData: managedUserData(ROW_PREFIX, 'row', row.id), pageNum: page, editable: true});
 }
 
 /** Replaces the strokes at `rects` (the row's ink, the drawn box, the dot) by the row's text box. */
-export async function replaceRow(row: Row, page: number, path: string, rects: PxRect[]): Promise<number> {
-  const {deleted} = await replaceStrokes(page, path, rects, [await rowElement(row, page, row.text ?? '')]);
+export async function replaceRow(layout: DayLayout, row: Row, page: number, path: string, rects: PxRect[]): Promise<number> {
+  const {deleted} = await replaceStrokes(page, path, rects, [await rowElement(layout, row, page, row.text ?? '')]);
   log('dayPage: row replaced', row.kind, `deleted=${deleted}`);
   return deleted;
 }
@@ -65,8 +66,8 @@ export async function readRowBox(row: Row, page: number, path: string): Promise<
 }
 
 /** Writes `text` into the row's text box again (Kept wins, R17). */
-export async function rewriteRowBox(row: Row, page: number, path: string, text: string): Promise<void> {
-  const box = await rowElement(row, page, text);
+export async function rewriteRowBox(layout: DayLayout, row: Row, page: number, path: string, text: string): Promise<void> {
+  const box = await rowElement(layout, row, page, text);
   // By its exact marker: one row's id can start another's (`…-l1`, `…-l12`).
   const marker = managedUserData(ROW_PREFIX, 'row', row.id);
   await saveNote();

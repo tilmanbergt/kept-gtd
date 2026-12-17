@@ -10,11 +10,13 @@
  */
 import {dateOfDayKeyword, dayKeyword, dayNoteName, yearOf} from '../../domain/dayPage/pageRef';
 import {dayFolderPath, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
+import {computeLayout, DayLayout, DayLayoutValues} from '../../domain/dayPage/layout';
 import {INTERNAL_STORAGE} from '../../supernote/devicePaths';
 import {ensureFolderExists, fileExists, openPath} from '../../supernote/fileSystem';
 import {createNote, getKeyWords, getNoteTotalPageNum, insertKeyWord} from '../../supernote/noteFileApi';
 import {log} from '../../utils/log';
 import {insertItemPage, readAllKeywords} from '../sharedNotePages';
+import {forgetPageLayouts, rememberPageLayout} from './pageLayout';
 import {ensureTemplate} from './template';
 
 /** The yearly note's absolute path. */
@@ -28,6 +30,7 @@ const pagesByNote = new Map<string, Map<string, number>>();
 /** Forgets what was read (tests, Settings → folder changed). */
 export function forgetDayPages(): void {
   pagesByNote.clear();
+  forgetPageLayouts();
 }
 
 async function readDayPages(path: string): Promise<Map<string, number>> {
@@ -81,12 +84,18 @@ export async function dateOfDayPage(path: string, page: number): Promise<string 
 }
 
 /**
- * Creates the page of `date` (and its yearly note and the template when missing) and returns
- * where it is. The caller writes Kept's elements onto it (`refresh.ts`). Creating a note needs
- * Kept to have been opened from a note (supernote-host-facts.md §2).
+ * Creates the page of `date` with the template of `values` - the layout of the date's weekday
+ * (layouts design §3.3) - and its yearly note and template when missing; returns where it is and
+ * its layout. The caller writes Kept's elements onto it (`refresh.ts`). Creating a note needs Kept
+ * to have been opened from a note (supernote-host-facts.md §2).
  */
-export async function createDayPage(dayPage: Pick<DayPageSettings, 'folder'>, date: string): Promise<{ref: DayPageRef; createdNote: boolean}> {
-  const {path: template} = await ensureTemplate();
+export async function createDayPage(
+  dayPage: Pick<DayPageSettings, 'folder'>,
+  date: string,
+  values: DayLayoutValues,
+): Promise<{ref: DayPageRef; createdNote: boolean; layout: DayLayout}> {
+  const {path: template, code} = await ensureTemplate(values);
+  const layout = computeLayout(values);
   const path = dayNotePath(dayPage, yearOf(date));
   const keyword = dayKeyword(date);
   let page: number;
@@ -105,8 +114,10 @@ export async function createDayPage(dayPage: Pick<DayPageSettings, 'folder'>, da
     page = await insertItemPage(path, keyword, template, date);
   }
   await readDayPages(path);
-  log('dayPage: page created', `page=${page}`, `newNote=${createdNote}`);
-  return {ref: {path, page, date}, createdNote};
+  const ref = {path, page, date};
+  rememberPageLayout(ref, layout);
+  log('dayPage: page created', `page=${page}`, `newNote=${createdNote}`, `layout=${code}`);
+  return {ref, createdNote, layout};
 }
 
 /** Opens a day page in NOTE. */

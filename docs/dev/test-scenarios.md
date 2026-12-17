@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-334 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+337 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -654,6 +654,31 @@ Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#what-appears
 Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#schedule-and-cards`
 
 ## Day page
+
+### A page made with an older layout is read with its own grid
+
+- **Given** today's page was made with a layout of 6-21 and 7 mm lines
+- **When** I write "Call Lena" on its line 9 and draw the box there
+- **Then** the todo is filed and its box turns black
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A page made before layouts (day-page-a5x-v1.png) still captures
+
+- **Given** today's page was made with the first day template
+- **When** I write "Buy bulbs" on line 13 and draw its box
+- **Then** the todo is filed and its box turns black
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A page with a day keyword but another template is not read
+
+- **Given** a page of the day note carries today's keyword but a plain template
+- **When** I write a row and draw a box
+- **Then** nothing is filed and no stroke changes colour
+- **And** Kept opens again without an error
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#the-page`
 
 ### After an earlier day's page was put in front, a row on it is filed with that day
 

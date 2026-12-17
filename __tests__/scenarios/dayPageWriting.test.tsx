@@ -1,5 +1,6 @@
 import {PEN} from '../../src/domain/dayPage/ink';
 import {lineBand} from '../../src/domain/dayPage/layout';
+import {NEW_PAGE_LAYOUT as L} from '../../test-helpers/scenario/dayPagePen';
 import {dayPageCaptureOn} from '../../src/storage/dayPage/capture';
 import {device} from '../../test-helpers/fakeDevice/device';
 import {openApp, reopenApp, tap, tapTab, expectShows} from '../../test-helpers/scenario/app';
@@ -255,7 +256,7 @@ scenario('A box only touching the next line takes its own line alone', {feature:
     await write(0, rowStrokes(8, ['Water', 'plants']));
     await write(0, rowStrokes(9, ['Notes']));
     const box = boxStroke(8);
-    await write(0, [{...box, points: box.points.map(p => ({x: p.x, y: p.y > lineBand(8).top + 40 ? lineBand(9).top + 20 : p.y}))}]);
+    await write(0, [{...box, points: box.points.map(p => ({x: p.x, y: p.y > lineBand(L, 8).top + 40 ? lineBand(L, 9).top + 20 : p.y}))}]);
   });
   then('the todo is line 8 only', () => {
     expect(sectionLines(INBOX_FILE, 'Tasks')).toEqual([expect.stringMatching(/^- \[ \] Water plants \[/)]);

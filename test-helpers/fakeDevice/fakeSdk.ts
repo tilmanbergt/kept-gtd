@@ -36,6 +36,8 @@ export interface FakeElement {
 
 interface FakePage {
   keywords: string[];
+  /** The template the page was made with; absent = the note's template (its first page). */
+  template?: string;
   /** Headings the host already had on the page (set up by a scenario); title elements the plugin inserts live in `elements`. */
   titles: unknown[];
   elements: FakeElement[];
@@ -56,7 +58,12 @@ export const A5X_PAGE_SIZE = {width: 1404, height: 1872};
 type Response<T> = {success: boolean; result?: T; error?: {code: number; message: string}};
 
 /** A page with every field set (notes written before elements were modelled have none). */
-const blankPage = (p: Partial<FakePage>): FakePage => ({keywords: p.keywords ?? [], titles: p.titles ?? [], elements: p.elements ?? []});
+const blankPage = (p: Partial<FakePage>): FakePage => ({
+  keywords: p.keywords ?? [],
+  titles: p.titles ?? [],
+  elements: p.elements ?? [],
+  ...(p.template ? {template: p.template} : {}),
+});
 
 /** Element positions on a page start at 1 (`numInPage`). */
 const renumber = (elements: FakeElement[]): FakeElement[] => elements.map((el, i) => ({...el, numInPage: i + 1}));
@@ -337,15 +344,17 @@ export class FakeSdk {
         return ok(true);
       },
       getNoteTotalPageNum: async (path: string) => this.withNote(path, n => ok(n.pages.length)),
-      insertNotePage: async ({notePath, page}: {notePath: string; page: number}) =>
+      insertNotePage: async ({notePath, page, template}: {notePath: string; page: number; template?: string}) =>
         this.withNote(
           notePath,
           n => {
-            n.pages.splice(page, 0, blankPage({}));
+            n.pages.splice(page, 0, blankPage({template}));
             return ok(true);
           },
           true,
         ),
+      getNotePageTemplate: async (path: string, page: number) =>
+        this.withNote(path, n => (n.pages[page] ? ok({name: n.pages[page].template ?? n.template, md5: ''}) : fail(`no page ${page}`))),
       getKeyWords: async (path: string, pages: number[]) =>
         this.withNote(path, n =>
           ok(pages.flatMap(page => (n.pages[page]?.keywords ?? []).map((keyword, i) => ({keyword, page, index: i + 1})))),

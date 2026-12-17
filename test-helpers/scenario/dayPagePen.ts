@@ -1,16 +1,20 @@
 /**
  * Writing on the fake day page (docs/dev/history/technical-design-day-page.md §9): rows, boxes,
- * gutter lines and dots placed by the zone map, and a wait until the capture's host queue is
- * empty. Coordinates are page pixels; text is what the fake recognition reads for a stroke.
+ * gutter lines and dots placed by the page's layout, and a wait until the capture's host queue is
+ * empty. Coordinates are page pixels; text is what the fake recognition reads for a stroke. Every
+ * helper takes the layout of the page written on; without one, the layout a new page gets.
  */
 import {act} from '@testing-library/react-native';
-import {BOX_MARGIN, GUTTER, lineBand, SLOTS, yOfTime} from '../../src/domain/dayPage/layout';
+import {computeLayout, DayLayout, LEGACY_V1, lineBand, yOfTime} from '../../src/domain/dayPage/layout';
 import {whenDayPageIdle} from '../../src/storage/dayPage/capture';
 import {device} from '../fakeDevice/device';
 import {PenStroke} from '../fakeDevice/fakePen';
 import {settle} from './app';
 
 export const DAYS_NOTE = '/storage/emulated/0/Note/Days/Days 2026.note';
+
+/** The layout a new page gets when nothing else is set. */
+export const NEW_PAGE_LAYOUT: DayLayout = computeLayout(LEGACY_V1);
 
 const line = (x1: number, y1: number, x2: number, y2: number) => [
   {x: x1, y: y1},
@@ -19,49 +23,49 @@ const line = (x1: number, y1: number, x2: number, y2: number) => [
 ];
 
 /** `words` written on writing line `index`, one stroke per word (with that word as its text). */
-export function rowStrokes(index: number, words: string[]): PenStroke[] {
-  const top = lineBand(index).top;
+export function rowStrokes(index: number, words: string[], l: DayLayout = NEW_PAGE_LAYOUT): PenStroke[] {
+  const top = lineBand(l, index).top;
   return words.map((word, i) => {
-    const left = BOX_MARGIN.right + 20 + i * 110;
+    const left = l.boxMargin.right + 20 + i * 110;
     return {points: line(left, top + 30, left + 90, top + 62), text: word};
   });
 }
 
 /** A box drawn in the box margin of line `index`; `shift` moves it (a box drawn again by hand never lands on the same pixels). */
-export function boxStroke(index: number, shift = 0): PenStroke {
-  const top = lineBand(index).top + 24 + shift;
-  const left = BOX_MARGIN.left + 20 + shift;
+export function boxStroke(index: number, shift = 0, l: DayLayout = NEW_PAGE_LAYOUT): PenStroke {
+  const top = lineBand(l, index).top + Math.round((l.linePx - 36) / 2) + shift;
+  const left = l.boxMargin.left + 20 + shift;
   return {points: [{x: left, y: top}, {x: left + 36, y: top}, {x: left + 36, y: top + 36}, {x: left, y: top + 36}, {x: left, y: top + 2}]};
 }
 
 /** A tall box down the box margin over `count` lines from line `first` (one todo over several lines). */
-export function tallBoxStroke(first: number, count: number): PenStroke {
-  const top = lineBand(first).top + 12;
-  const bottom = lineBand(first + count - 1).bottom - 12;
-  const left = BOX_MARGIN.left + 20;
+export function tallBoxStroke(first: number, count: number, l: DayLayout = NEW_PAGE_LAYOUT): PenStroke {
+  const top = lineBand(l, first).top + 12;
+  const bottom = lineBand(l, first + count - 1).bottom - 12;
+  const left = l.boxMargin.left + 20;
   return {points: [{x: left, y: top}, {x: left + 36, y: top}, {x: left + 36, y: bottom}, {x: left, y: bottom}, {x: left, y: top + 2}]};
 }
 
 /** A dot in the box margin of line `index`. */
-export function boxDot(index: number): PenStroke {
-  const top = lineBand(index).top + 40;
-  const left = BOX_MARGIN.left + 36;
+export function boxDot(index: number, l: DayLayout = NEW_PAGE_LAYOUT): PenStroke {
+  const top = lineBand(l, index).top + Math.round(l.linePx / 2);
+  const left = l.boxMargin.left + 36;
   return {points: [{x: left, y: top}, {x: left + 4, y: top + 4}]};
 }
 
 /** A meeting's title written in the slot at `start`. */
-export function slotStrokes(start: string, words: string[]): PenStroke[] {
-  const top = yOfTime(start) + 20;
+export function slotStrokes(start: string, words: string[], l: DayLayout = NEW_PAGE_LAYOUT): PenStroke[] {
+  const top = yOfTime(l, start) + 20;
   return words.map((word, i) => {
-    const left = SLOTS.left + 20 + i * 110;
+    const left = l.slots.left + 20 + i * 110;
     return {points: line(left, top, left + 90, top + 40), text: word};
   });
 }
 
 /** A gutter line from `start` to `end`. */
-export function gutterStroke(start: string, end: string): PenStroke {
-  const x = GUTTER.left + 24;
-  return {points: [{x, y: yOfTime(start) + 2}, {x: x + 2, y: (yOfTime(start) + yOfTime(end)) / 2}, {x: x + 1, y: yOfTime(end) - 2}]};
+export function gutterStroke(start: string, end: string, l: DayLayout = NEW_PAGE_LAYOUT): PenStroke {
+  const x = l.gutter.left + 24;
+  return {points: [{x, y: yOfTime(l, start) + 2}, {x: x + 2, y: (yOfTime(l, start) + yOfTime(l, end)) / 2}, {x: x + 1, y: yOfTime(l, end) - 2}]};
 }
 
 /** The user writes `strokes` on `page` of the open note; waits until the capture has done its work. */
@@ -110,17 +114,17 @@ export function erase(page: number, nums: number[]): void {
   device().fs.put(DAYS_NOTE, JSON.stringify(note));
 }
 
-/** A page for `date` is put in front of page `at` of the day note (pages after it move down). */
-export function insertDayPageAt(at: number, date: string): void {
+/** A page for `date` with the day template `template` is put in front of page `at` of the day note (pages after it move down). */
+export function insertDayPageAt(at: number, date: string, template = device().sdk.note(DAYS_NOTE)?.template ?? ''): void {
   const note = device().sdk.note(DAYS_NOTE);
   if (!note) {throw new Error('dayPagePen: no day note');}
-  note.pages.splice(at, 0, {keywords: [`${date} day`], titles: [], elements: []});
+  note.pages.splice(at, 0, {keywords: [`${date} day`], titles: [], elements: [], template});
   device().fs.put(DAYS_NOTE, JSON.stringify(note));
 }
 
 /** A dot in the gutter at `time`'s height. */
-export function gutterDot(time: string): PenStroke {
-  const x = GUTTER.left + 24;
-  const y = yOfTime(time) - 4;
+export function gutterDot(time: string, l: DayLayout = NEW_PAGE_LAYOUT): PenStroke {
+  const x = l.gutter.left + 24;
+  const y = yOfTime(l, time) - 4;
   return {points: [{x, y}, {x: x + 4, y: y + 4}]};
 }

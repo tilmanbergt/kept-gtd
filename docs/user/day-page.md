@@ -8,7 +8,7 @@ The day page is *experimental*: it is off until you switch it on in [Settings â†
 
 All pages of a year are in one note, `Days 2026.note`, in the folder `Note/Days` (you can choose another folder in [the settings](day-page.md#settings)). Each page carries the keyword `2026-12-15 day`, so Kept finds it by its date even when you move pages; a page you add by hand is not a day page. A new year starts a new note.
 
-The page is drawn on the day template `day-page-a5x-v1.png` in `MyStyle/kept-gtd`:
+The page is drawn on a day template in `MyStyle/kept-gtd` (`day-page-a5x-â€¦.png`, one per page layout; a page keeps the template it was made with):
 
 - *Header*: the date and week at the top, and when Kept last refreshed the page ("Refreshed 9:05").
 - *Hours* 7 to 20 on the left. Kept prints its own meetings of that day in their hours - not those from Google Calendar.

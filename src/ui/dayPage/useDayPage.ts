@@ -8,6 +8,7 @@
  */
 import {useCallback, useEffect, useState, useSyncExternalStore} from 'react';
 import {DayPageSettings, dayPageOf} from '../../domain/dayPage/dayPageSettings';
+import {LEGACY_V1} from '../../domain/dayPage/layout';
 import {dayNoteName, yearOf} from '../../domain/dayPage/pageRef';
 import {formatFullDate} from '../../domain/dateFormat';
 import {dayPageCreatedText} from '../../domain/fileChangeText';
@@ -115,7 +116,7 @@ export function useDayPage(date: string, settings: GtdParaSettings | null): DayP
     setBusy(true);
     try {
       const dayPage = dayPageOf(settings);
-      const {ref: created, createdNote} = await createDayPage(dayPage, date);
+      const {ref: created, createdNote} = await createDayPage(dayPage, date, LEGACY_V1);
       await printOnto(settings, dayPage, created);
       setRef(created);
       setState('exists');

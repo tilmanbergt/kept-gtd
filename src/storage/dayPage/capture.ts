@@ -6,14 +6,15 @@
  * the pen is never blocked. Everything else runs one job at a time on the host queue: reading a
  * stroke's points, and for a box, a gutter line or a dot the row's step - recognise, file, restyle,
  * mark - as domain/dayPage/rows.ts decides. Page edits (restyles) hold the page-write gate.
- * Strokes on any note that isn't a day page are noted and then left alone.
+ * Strokes on any note that isn't a day page are noted and then left alone. Every stroke is read
+ * with the layout of the page it lies on (technical-design-day-page-layouts.md §3.3).
  *
  * Logs counts, ids, kinds and times only - never what was written.
  */
 import {modulesOf} from '../../domain/features';
 import {dayPageOf, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
 import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, linesOfBox, MAX_BOX_LINES, PEN, PlacedStroke, StrokeClass} from '../../domain/dayPage/ink';
-import {PAGE, slotBand, yOfTime, zoneOf} from '../../domain/dayPage/layout';
+import {DayLayout, PAGE, slotBand, yOfTime, zoneOf} from '../../domain/dayPage/layout';
 import {isDayNotePath} from '../../domain/dayPage/pageRef';
 import {normalizeNotePath} from '../../domain/returnContext';
 import {Effect, onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, Row, rowId, Step} from '../../domain/dayPage/rows';
@@ -39,6 +40,8 @@ import {closeMarkQuietly, createMarkFromStrokes} from '../marks';
 import {loadSettings} from '../settingsStorage';
 import {dateOfDayPage, findDayPage, forgetDayPages} from './dayNote';
 import {fileRow, itemAsWritten, keptVersion} from './filing';
+import {layoutOfPage} from './pageLayout';
+import {forgetTemplateRegistry} from './template';
 import {readRowBox, replaceRow, rewriteRowBox} from './rowWrites';
 import {flushRecord, forgetRecord, getRow, putRow, rowsOfDay, rowsWhere} from './record';
 
@@ -88,6 +91,7 @@ export function whenDayPageIdle(): Promise<void> {
 
 function onLife(): void {
   openNote = null;
+  strokeLayouts.clear();
   queue.queue('flush', flushRecord);
 }
 
@@ -134,19 +138,37 @@ function onPenUp(payload: unknown, at: number): void {
     };
     record.add(entry);
     if (kind === 'trail' || !rect) {continue;}
-    const zone = zoneOf(rect);
     const uuid = typeof item.uuid === 'string' ? item.uuid : null;
-    queue.queue('dayPage.note', async () => {
+    // One job per stroke, in pen-up order: where it lies needs the page's layout (a host read).
+    queue.queue('dayPage.stroke', async () => {
       entry.notePath = (await currentNote()) ?? '';
+      const layout = entry.notePath ? await strokeLayout(entry.notePath, page) : null;
+      if (!layout) {return;}
+      const zone = zoneOf(layout, rect);
       if (uuid && zone !== 'header' && zone !== 'printed' && zone !== 'outside') {
         record.setPoints(at, number, await readPenUpStroke(uuid));
       }
+      const cls = classifyStroke(layout, {rect});
+      if (cls === 'box' || cls === 'gutterLine' || cls === 'dot') {await onSignal(entry, cls);}
     });
-    const cls = classifyStroke({rect});
-    if (cls === 'box' || cls === 'gutterLine' || cls === 'dot') {
-      queue.queue(`dayPage.${cls}`, () => onSignal(entry, cls));
-    }
   }
+}
+
+/** Per open note and page: the layout its strokes are read with (null: not a day page). Cleared on life events. */
+const strokeLayouts = new Map<string, DayLayout | null>();
+
+/** The layout of `page` of the open note `path` when it is a day page of the module's folder, else null. */
+async function strokeLayout(path: string, page: number): Promise<DayLayout | null> {
+  const key = `${path}|${page}`;
+  if (strokeLayouts.has(key)) {return strokeLayouts.get(key)!;}
+  const settings = await loadSettings();
+  let layout: DayLayout | null = null;
+  if (modulesOf(settings).dayPage && isDayNotePath(path, `${INTERNAL_STORAGE}/${dayPageOf(settings).folder}`)) {
+    const date = await dateOfDayPage(path, page);
+    layout = date ? await layoutOfPage({path, page, date}) : null;
+  }
+  strokeLayouts.set(key, layout);
+  return layout;
 }
 
 async function currentNote(): Promise<string | null> {
@@ -164,6 +186,8 @@ interface Job {
   path: string;
   page: number;
   date: string;
+  /** The layout of the date's page: every place on it is read with this. */
+  layout: DayLayout;
   /** The signal stroke's pen-up time, for the timing log. */
   at: number;
   /** A dot's place: it is replaced with the row's ink. */
@@ -178,7 +202,10 @@ async function onSignal(entry: RecordEntry, cls: StrokeClass): Promise<void> {
   if (!path || !isDayNotePath(path, `${INTERNAL_STORAGE}/${dayPage.folder}`)) {return;}
   const date = await dateOfDayPage(path, entry.page);
   if (!date) {return;}
-  const job: Job = {settings, dayPage, path, page: entry.page, date, at: entry.at, dotRect: cls === 'dot' ? entry.rect : null};
+  // Read again by the page's date: a page moved since the stroke's layout was cached is read right.
+  const layout = await layoutOfPage({path, page: entry.page, date});
+  if (!layout || classifyStroke(layout, {rect: entry.rect}) !== cls) {return;}
+  const job: Job = {settings, dayPage, path, page: entry.page, date, layout, at: entry.at, dotRect: cls === 'dot' ? entry.rect : null};
   if (cls === 'box') {await onBox(job, entry, entry.rect);}
   else if (cls === 'gutterLine') {await onGutterLine(job, entry, entry.rect);}
   else {await onDotStroke(job, entry.rect);}
@@ -200,10 +227,10 @@ async function inkOf(job: Job, row: Row): Promise<PlacedStroke[]> {
   for (const e of entriesOf(row.notePath, row.page)) {latest.set(e.num, e);}
   const placed = [...latest.values()].filter(e => e.rect).map(e => ({num: e.num, rect: e.rect!}));
   let ink: PlacedStroke[];
-  if (row.kind === 'todo' && row.line !== null) {ink = gatherRow(row.line, placed, new Set(), row.lines ?? 1);}
+  if (row.kind === 'todo' && row.line !== null) {ink = gatherRow(job.layout, row.line, placed, new Set(), row.lines ?? 1);}
   else {
-    const band = slotBand(row.start ?? '', row.end ?? '');
-    ink = gatherSlot(band.top, band.bottom, placed);
+    const band = slotBand(job.layout, row.start ?? '', row.end ?? '');
+    ink = gatherSlot(job.layout, band.top, band.bottom, placed);
   }
   if (ink.length === 0) {return ink;}
   const onPage = (await getElements(job.page, job.path))
@@ -227,7 +254,7 @@ function isSameCommit(row: Row, entry: RecordEntry): boolean {
 }
 
 async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
-  const covered = linesOfBox(rect);
+  const covered = linesOfBox(job.layout, rect);
   if (covered.length === 0) {return;}
   // A box over lines of an earlier row commits that row again (R10b), whichever line it starts on.
   const earlier = (await rowsOfDay(job.path, job.date)).find(r => r.kind === 'todo' && r.line !== null && covered.some(l => spans(r, l))) ?? null;
@@ -248,7 +275,7 @@ function spans(row: Row, line: number): boolean {
 }
 
 async function onGutterLine(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
-  const times = gutterTimes(rect);
+  const times = gutterTimes(job.layout, rect);
   const earlier = (await rowsOfDay(job.path, job.date)).find(r => r.kind === 'meeting' && r.start && r.end && overlaps({start: r.start, end: r.end}, times)) ?? null;
   if (earlier && isSameCommit(earlier, entry)) {return;}
   const id = earlier?.id ?? rowId('meeting', job.date, times.start);
@@ -261,15 +288,15 @@ async function onGutterLine(job: Job, entry: RecordEntry, rect: NonNullable<Reco
 async function onDotStroke(job: Job, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
   const rows = await rowsOfDay(job.path, job.date);
   let row: Row | null = null;
-  if (zoneOf(rect) === 'box') {
-    const line = lineOfBox(rect);
+  if (zoneOf(job.layout, rect) === 'box') {
+    const line = lineOfBox(job.layout, rect);
     row = line === null ? null : rows.find(r => r.kind === 'todo' && spans(r, line)) ?? null;
   } else {
     // A dot at the lower end of a meeting's gutter line (where the line ended, else its end time).
     const y = (rect.top + rect.bottom) / 2;
     row = rows.find(r => {
       if (r.kind !== 'meeting' || !r.end) {return false;}
-      const end = rectOfNum(r, r.commitNum)?.bottom ?? yOfTime(r.end);
+      const end = rectOfNum(r, r.commitNum)?.bottom ?? yOfTime(job.layout, r.end);
       return Math.abs(y - end) <= DOT_REACH;
     }) ?? null;
   }
@@ -322,7 +349,7 @@ async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null>
         // A todo's ink, the box the user drew and the dot make way for the text box (`☐ …` stands
         // where the box was); a meeting keeps its gutter line, which shows its time on the page.
         const commit = row.kind === 'todo' ? rectOfNum(row, row.commitNum) : null;
-        await withGate(() => replaceRow(row, job.page, job.path, [...inkRects(row), ...(commit ? [commit] : []), ...(job.dotRect ? [job.dotRect] : [])]));
+        await withGate(() => replaceRow(job.layout, row, job.page, job.path, [...inkRects(row), ...(commit ? [commit] : []), ...(job.dotRect ? [job.dotRect] : [])]));
       }
       return {row: onReplaced(row), effects: []};
     case 'readBack':
@@ -441,7 +468,9 @@ export function settleDayMark(notePath: string, source: MarkSource, savedText: s
         await putRow(next);
         if (savedText === null || (await currentNote()) !== notePath) {return;}
         const settings = await loadSettings();
-        const job: Job = {settings, dayPage: dayPageOf(settings), path: notePath, page: row.page, date: row.date, at: Date.now(), dotRect: null};
+        const layout = await layoutOfPage({path: notePath, page: row.page, date: row.date});
+        if (!layout) {return;}
+        const job: Job = {settings, dayPage: dayPageOf(settings), path: notePath, page: row.page, date: row.date, layout, at: Date.now(), dotRect: null};
         await restyle(job, row.commitNum, rectOfNum(row, row.commitNum), 'black');
         next = {...next, pendingColour: null};
         await putRow(next);
@@ -502,13 +531,17 @@ export function runWriteWindow(settings: GtdParaSettings, path: string, today: s
           }
           return pages.get(date) ?? null;
         };
-        const jobOf = (row: Row, page: number): Job => ({settings, dayPage, path, page, date: row.date, at: Date.now(), dotRect: null});
+        const jobOf = async (row: Row, page: number): Promise<Job | null> => {
+          const layout = await layoutOfPage({path, page, date: row.date});
+          return layout ? {settings, dayPage, path, page, date: row.date, layout, at: Date.now(), dotRect: null} : null;
+        };
         const year = Number(/(\d{4})\.note$/.exec(path)?.[1] ?? today.slice(0, 4));
         for (const row of await rowsWhere(year, r => r.notePath === path)) {
           try {
             const page = await pageOfDay(row.date);
-            if (page === null) {continue;}
-            await windowRow(jobOf(row, page), row, result);
+            const job = page === null ? null : await jobOf(row, page);
+            if (!job) {continue;}
+            await windowRow(job, row, result);
           } catch (e) {
             logWarn('dayPage window: row failed', row.kind, errorMessage(e));
           }
@@ -518,7 +551,8 @@ export function runWriteWindow(settings: GtdParaSettings, path: string, today: s
         const todaysPage = await pageOfDay(today);
         for (const row of todaysPage === null ? [] : todaysRows.filter(r => r.state === 'replaced')) {
           try {
-            const job = jobOf(row, todaysPage!);
+            const job = await jobOf(row, todaysPage!);
+            if (!job) {continue;}
             const read = await readBack(job, row);
             if (read === 'taken') {result.editsTaken += 1;}
             const current = (await getRow(path, row.id, row.date)) ?? row;
@@ -578,7 +612,7 @@ async function keptWins(job: Job, row: Row, otherTexts: string[]): Promise<void>
     log('dayPage window: Kept\'s version not found, text box left', row.kind);
     return;
   }
-  await withGate(() => rewriteRowBox(row, job.page, job.path, item.text));
+  await withGate(() => rewriteRowBox(job.layout, row, job.page, job.path, item.text));
   await putRow({...row, item, text: item.text, error: null});
   log('dayPage window: text box rewritten', row.kind);
 }
@@ -591,6 +625,8 @@ export function __resetDayPageCapture(): void {
   counts.repeated = 0;
   counts.sameCommit = 0;
   openNote = null;
+  strokeLayouts.clear();
   forgetRecord();
   forgetDayPages();
+  forgetTemplateRegistry();
 }

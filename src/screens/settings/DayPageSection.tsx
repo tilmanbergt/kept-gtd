@@ -12,6 +12,7 @@ import {
   REPLACE_MODE_LABELS,
   ReplaceMode,
 } from '../../domain/dayPage/dayPageSettings';
+import {LEGACY_V1} from '../../domain/dayPage/layout';
 import {MAX_PRINTED_TODOS} from '../../domain/dayPage/printed';
 import {dayTemplateDrawnText} from '../../domain/fileChangeText';
 import {displayPath} from '../../supernote/devicePaths';
@@ -65,7 +66,7 @@ export default function DayPageSection({dayPage, onChange, textColor, borderColo
   const redraw = async () => {
     setDrawing(true);
     try {
-      const {path} = await ensureTemplate({redraw: true});
+      const {path} = await ensureTemplate(LEGACY_V1, {redraw: true});
       setMessage({kind: 'success', text: dayTemplateDrawnText(path.slice(path.lastIndexOf('/') + 1), displayPath(TEMPLATE_FOLDER))});
     } catch (e) {
       logError('DayPageSection: redraw template failed', errorMessage(e));

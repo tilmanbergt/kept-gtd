@@ -54,8 +54,8 @@ scenario('Day page on: its settings show and are stored, Redraw template draws t
   });
   when('I tap Redraw template', () => tap('Redraw template'));
   then('the template is drawn into MyStyle/kept-gtd and the status line names it', () => {
-    expect(device().pdf.templates.map(t => t.outPath.slice(t.outPath.indexOf('MyStyle')))).toEqual(['MyStyle/kept-gtd/day-page-a5x-v1.png']);
-    expectShows(/^Drew the day page template day-page-a5x-v1\.png/);
+    expect(device().pdf.templates.map(t => t.outPath.slice(t.outPath.indexOf('MyStyle')))).toEqual([expect.stringMatching(/^MyStyle\/kept-gtd\/day-page-a5x-[0-9a-f]{8}\.png$/)]);
+    expectShows(/^Drew the day page template day-page-a5x-[0-9a-f]{8}\.png/);
   });
   and('switching it off hides the settings again', async () => {
     await tap('Day page: ON (tap to turn off)');
