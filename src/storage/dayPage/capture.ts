@@ -12,7 +12,7 @@
  */
 import {modulesOf} from '../../domain/features';
 import {dayPageOf, DayPageSettings} from '../../domain/dayPage/dayPageSettings';
-import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, PEN, PlacedStroke, StrokeClass} from '../../domain/dayPage/ink';
+import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, linesOfBox, MAX_BOX_LINES, PEN, PlacedStroke, StrokeClass} from '../../domain/dayPage/ink';
 import {PAGE, slotBand, yOfTime, zoneOf} from '../../domain/dayPage/layout';
 import {isDayNotePath} from '../../domain/dayPage/pageRef';
 import {normalizeNotePath} from '../../domain/returnContext';
@@ -200,7 +200,7 @@ async function inkOf(job: Job, row: Row): Promise<PlacedStroke[]> {
   for (const e of entriesOf(row.notePath, row.page)) {latest.set(e.num, e);}
   const placed = [...latest.values()].filter(e => e.rect).map(e => ({num: e.num, rect: e.rect!}));
   let ink: PlacedStroke[];
-  if (row.kind === 'todo' && row.line !== null) {ink = gatherRow(row.line, placed);}
+  if (row.kind === 'todo' && row.line !== null) {ink = gatherRow(row.line, placed, new Set(), row.lines ?? 1);}
   else {
     const band = slotBand(row.start ?? '', row.end ?? '');
     ink = gatherSlot(band.top, band.bottom, placed);
@@ -227,15 +227,24 @@ function isSameCommit(row: Row, entry: RecordEntry): boolean {
 }
 
 async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
-  const line = lineOfBox(rect);
-  if (line === null) {return;}
-  const id = rowId('todo', job.date, line);
-  const existing = await getRow(job.path, id, job.date);
-  if (existing && isSameCommit(existing, entry)) {return;}
-  const fresh = {id, kind: 'todo' as const, notePath: job.path, page: job.page, date: job.date, line, start: null, end: null, commitNum: entry.num};
+  const covered = linesOfBox(rect);
+  if (covered.length === 0) {return;}
+  // A box over lines of an earlier row commits that row again (R10b), whichever line it starts on.
+  const earlier = (await rowsOfDay(job.path, job.date)).find(r => r.kind === 'todo' && r.line !== null && covered.some(l => spans(r, l))) ?? null;
+  if (earlier && isSameCommit(earlier, entry)) {return;}
+  const line = earlier?.line !== undefined && earlier.line !== null ? Math.min(earlier.line, covered[0]) : covered[0];
+  const last = covered[covered.length - 1];
+  const lines = Math.min(MAX_BOX_LINES, last - line + 1);
+  const id = earlier?.id ?? rowId('todo', job.date, line);
+  const fresh = {id, kind: 'todo' as const, notePath: job.path, page: job.page, date: job.date, line, lines, start: null, end: null, commitNum: entry.num};
   const ink = await inkOf(job, {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null});
-  log('dayPage: box', `line=${line}`, `ink=${ink.length}`, `recommit=${existing !== null}`);
-  await run(job, onCommit(existing, fresh, ink.length > 0));
+  log('dayPage: box', `line=${line}`, `lines=${lines}`, `ink=${ink.length}`, `recommit=${earlier !== null}`);
+  await run(job, onCommit(earlier, fresh, ink.length > 0));
+}
+
+/** Whether todo row `row` covers writing line `line`. */
+function spans(row: Row, line: number): boolean {
+  return row.line !== null && line >= row.line && line < row.line + (row.lines ?? 1);
 }
 
 async function onGutterLine(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
@@ -254,7 +263,7 @@ async function onDotStroke(job: Job, rect: NonNullable<RecordEntry['rect']>): Pr
   let row: Row | null = null;
   if (zoneOf(rect) === 'box') {
     const line = lineOfBox(rect);
-    row = rows.find(r => r.kind === 'todo' && r.line === line) ?? null;
+    row = line === null ? null : rows.find(r => r.kind === 'todo' && spans(r, line)) ?? null;
   } else {
     // A dot at the lower end of a meeting's gutter line (where the line ended, else its end time).
     const y = (rect.top + rect.bottom) / 2;

@@ -56,6 +56,10 @@ To change a filed line, erase the box, change the writing and draw the box again
 
 Drawn the box before writing? A box on an empty line waits; once the line is written, a small dot inside the box takes it.
 
+### A todo over several lines
+
+A todo too long for one line can go on two or three lines: draw one tall box down the margin that clearly covers all of them - a rectangle about twice as high as wide for two lines. Kept reads the lines in order as one todo, and its typed text box covers them all; a dot in the margin of any of its lines works. A box that only reaches a little into the next line takes its own line alone, and a line outside the box stays a note.
+
 ## Writing a meeting
 
 Write the meeting's title in the hour on the left where it starts. Then draw a straight line down the narrow gutter beside the hours, from the start to the end. The line is the time: it is rounded to quarter hours, and Kept reads no digits. The meeting goes to the Inbox, or to the Project or Area its abbreviation names. A new gutter line beside an existing meeting changes that meeting.

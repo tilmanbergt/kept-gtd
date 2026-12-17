@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-332 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+334 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -972,6 +972,24 @@ Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writin
 - **Then** Garden has the meeting titled "Geb. Ax"; the Inbox has none
 
 Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-meeting`
+
+### A tall box over two lines takes them as one todo, and its text box covers both
+
+- **Given** today's page is open
+- **When** I write "Call Lena about" on line 6, "the bulbs" on line 7, and draw one tall box over both lines
+- **Then** one todo with the text of both lines
+- **When** I put a dot in the margin of the second line
+- **Then** one text box "☐ Call Lena about the bulbs" stands over both lines
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#a-todo-over-several-lines`
+
+### A box only touching the next line takes its own line alone
+
+- **Given** today's page is open
+- **When** I write on lines 8 and 9 and box line 8 with a box reaching a little into line 9
+- **Then** the todo is line 8 only
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#a-todo-over-several-lines`
 
 ## Engage
 

@@ -1,11 +1,12 @@
 import {PEN} from '../../src/domain/dayPage/ink';
+import {lineBand} from '../../src/domain/dayPage/layout';
 import {dayPageCaptureOn} from '../../src/storage/dayPage/capture';
 import {device} from '../../test-helpers/fakeDevice/device';
 import {openApp, reopenApp, tap, tapTab, expectShows} from '../../test-helpers/scenario/app';
 import {fixedClock} from '../../test-helpers/scenario/clock';
 import {areaFile, dataFile, fileText, INBOX_FILE, loggedErrors, putFile, sectionLines} from '../../test-helpers/scenario/files';
 import {and, given, scenario, then, when} from '../../test-helpers/scenario/scenario';
-import {boxStroke, DAYS_NOTE, drain, gutterStroke, lastColourOf, rowStrokes, slotStrokes, write} from '../../test-helpers/scenario/dayPagePen';
+import {boxDot, boxStroke, DAYS_NOTE, drain, gutterStroke, lastColourOf, rowStrokes, slotStrokes, tallBoxStroke, write} from '../../test-helpers/scenario/dayPagePen';
 
 // Writing on the day page (docs/dev/history/technical-design-day-page.md §4, §9; R7-R13, R18, R19).
 const DESIGN = 'technical-design-day-page.md';
@@ -227,5 +228,36 @@ scenario('A meeting whose abbreviation was read only on a second gutter line mov
   then('Garden has the meeting titled "Geb. Ax"; the Inbox has none', () => {
     expect(sectionLines(areaFile('Garden'), 'Meetings')).toEqual(['- 2026-12-15 14:00-15:30 Geb. Ax']);
     expect(sectionLines(INBOX_FILE, 'Meetings')).toEqual([]);
+  });
+});
+
+scenario('A tall box over two lines takes them as one todo, and its text box covers both', {feature: 'Day page', design: DESIGN, help: 'day-page.md#a-todo-over-several-lines'}, () => {
+  given('today\'s page is open', () => onTodaysPage());
+  when('I write "Call Lena about" on line 6, "the bulbs" on line 7, and draw one tall box over both lines', async () => {
+    await write(0, rowStrokes(6, ['Call', 'Lena', 'about']));
+    await write(0, rowStrokes(7, ['the', 'bulbs']));
+    await write(0, [tallBoxStroke(6, 2)]);
+  });
+  then('one todo with the text of both lines', () => {
+    expect(sectionLines(INBOX_FILE, 'Tasks')).toEqual([expect.stringMatching(/^- \[ \] Call Lena about the bulbs \[/)]);
+  });
+  when('I put a dot in the margin of the second line', () => write(0, [boxDot(7)]));
+  then('one text box "☐ Call Lena about the bulbs" stands over both lines', () => {
+    const box = device().sdk.pageElements(DAYS_NOTE, 0).find(el => el.userData === 'kept:day:row:2026-12-15-l6');
+    expect(box?.textBox?.textContentFull).toBe('☐ Call Lena about the bulbs');
+    expect(device().sdk.pageElements(DAYS_NOTE, 0).filter(el => el.type === 0 && !el.userData)).toEqual([]);
+  });
+});
+
+scenario('A box only touching the next line takes its own line alone', {feature: 'Day page', design: DESIGN, help: 'day-page.md#a-todo-over-several-lines'}, () => {
+  given('today\'s page is open', () => onTodaysPage());
+  when('I write on lines 8 and 9 and box line 8 with a box reaching a little into line 9', async () => {
+    await write(0, rowStrokes(8, ['Water', 'plants']));
+    await write(0, rowStrokes(9, ['Notes']));
+    const box = boxStroke(8);
+    await write(0, [{...box, points: box.points.map(p => ({x: p.x, y: p.y > lineBand(8).top + 40 ? lineBand(9).top + 20 : p.y}))}]);
+  });
+  then('the todo is line 8 only', () => {
+    expect(sectionLines(INBOX_FILE, 'Tasks')).toEqual([expect.stringMatching(/^- \[ \] Water plants \[/)]);
   });
 });

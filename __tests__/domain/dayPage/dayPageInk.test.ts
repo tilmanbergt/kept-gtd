@@ -1,4 +1,4 @@
-import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, PEN, PlacedStroke} from '../../../src/domain/dayPage/ink';
+import {classifyStroke, gatherRow, gatherSlot, gutterTimes, isTooLittle, lineOfBox, linesOfBox, PEN, PlacedStroke} from '../../../src/domain/dayPage/ink';
 import {BOX_MARGIN, GUTTER, lineBand, SLOTS, yOfTime} from '../../../src/domain/dayPage/layout';
 
 const rect = (left: number, top: number, w: number, h: number) => ({left, top, right: left + w, bottom: top + h});
@@ -77,5 +77,36 @@ describe('isTooLittle', () => {
     expect(isTooLittle('ok', 9)).toBe(true);
     expect(isTooLittle('ok', 4)).toBe(false);
     expect(isTooLittle('Call Lena', 20)).toBe(false);
+  });
+});
+
+describe('tall boxes: one todo over several lines', () => {
+  const margin = (top: number, bottom: number) => ({left: BOX_MARGIN.left + 20, top, right: BOX_MARGIN.left + 56, bottom});
+
+  it('a box clearly covering two lines is a box for both', () => {
+    const tall = margin(lineBand(2).top + 10, lineBand(3).bottom - 10);
+    expect(classifyStroke({rect: tall})).toBe('box');
+    expect(linesOfBox(tall)).toEqual([2, 3]);
+  });
+
+  it('a box only touching the next line commits its own line', () => {
+    const touching = margin(lineBand(2).top + 20, lineBand(3).top + 20);
+    expect(linesOfBox(touching)).toEqual([2]);
+  });
+
+  it('covers at most three lines; taller than that is no box', () => {
+    expect(linesOfBox(margin(lineBand(1).top + 4, lineBand(3).bottom - 4))).toEqual([1, 2, 3]);
+    expect(classifyStroke({rect: margin(lineBand(1).top, lineBand(4).bottom)})).toBe('ink');
+  });
+
+  it('a thin stroke down the margin is no box', () => {
+    expect(classifyStroke({rect: {left: BOX_MARGIN.left + 30, top: lineBand(2).top, right: BOX_MARGIN.left + 36, bottom: lineBand(3).bottom}})).toBe('ink');
+  });
+
+  it('gathers both lines in reading order: line by line, then by number', () => {
+    const word = (num: number, line: number, x: number): PlacedStroke => ({num, rect: {left: x, top: lineBand(line).top + 30, right: x + 80, bottom: lineBand(line).top + 60}});
+    const strokes = [word(5, 3, 800), word(1, 2, 800), word(2, 2, 900), word(9, 4, 800)];
+    expect(gatherRow(2, strokes, new Set(), 2).map(s => s.num)).toEqual([1, 2, 5]);
+    expect(gatherRow(2, strokes).map(s => s.num)).toEqual([1, 2]);
   });
 });

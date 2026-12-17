@@ -34,6 +34,14 @@ export function boxStroke(index: number, shift = 0): PenStroke {
   return {points: [{x: left, y: top}, {x: left + 36, y: top}, {x: left + 36, y: top + 36}, {x: left, y: top + 36}, {x: left, y: top + 2}]};
 }
 
+/** A tall box down the box margin over `count` lines from line `first` (one todo over several lines). */
+export function tallBoxStroke(first: number, count: number): PenStroke {
+  const top = lineBand(first).top + 12;
+  const bottom = lineBand(first + count - 1).bottom - 12;
+  const left = BOX_MARGIN.left + 20;
+  return {points: [{x: left, y: top}, {x: left + 36, y: top}, {x: left + 36, y: bottom}, {x: left, y: bottom}, {x: left, y: top + 2}]};
+}
+
 /** A dot in the box margin of line `index`. */
 export function boxDot(index: number): PenStroke {
   const top = lineBand(index).top + 40;

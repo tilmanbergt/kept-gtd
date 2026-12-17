@@ -36,8 +36,10 @@ export interface Row {
   notePath: string;
   page: number;
   date: string;
-  /** Todo: the writing line (0-based). */
+  /** Todo: the writing line (0-based); its first line when it covers several. */
   line: number | null;
+  /** Todo: how many lines its box covers (absent: one). */
+  lines?: number;
   /** Meeting: the snapped times of its gutter line. */
   start: string | null;
   end: string | null;
@@ -76,7 +78,7 @@ export function rowId(kind: RowKind, date: string, place: number | string): stri
 /** A commit stroke landed: a new row, or a re-commit of `existing` (R10b). `hasInk`: the row has strokes. */
 export function onCommit(existing: Row | null, fresh: Omit<Row, 'state' | 'text' | 'item' | 'markId' | 'error' | 'inkNums'>, hasInk: boolean): Step {
   const base: Row = existing
-    ? {...existing, commitNum: fresh.commitNum, start: fresh.start ?? existing.start, end: fresh.end ?? existing.end, error: null}
+    ? {...existing, commitNum: fresh.commitNum, start: fresh.start ?? existing.start, end: fresh.end ?? existing.end, lines: fresh.lines ?? existing.lines, error: null}
     : {...fresh, state: 'received', inkNums: [], text: null, item: null, markId: null, error: null};
   if (!hasInk) {return {row: {...base, state: 'waiting'}, effects: []};}
   return {row: {...base, state: 'received'}, effects: [{kind: 'restyle', num: base.commitNum, colour: 'darkGrey'}, {kind: 'recognise'}]};

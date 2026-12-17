@@ -424,3 +424,20 @@ After device stop 2:
 - **Meetings written on the page are not printed** on it again: the printed meetings leave out
   those starting where a meeting row of that page was filed (`meetingsToPrint`); a meeting moved
   in Kept since is printed at its new time.
+
+### Multi-line todos (asked for at device stop 2)
+
+A todo written over two or three lines is committed by one tall box down the box margin.
+
+- **Classification** (`ink.ts`): in the box margin, a stroke at least `BOX_MIN_PX` wide and high
+  is a box up to `MAX_BOX_LINES` (3) lines high; above one line's height it may be up to 7 times
+  higher than wide (a thin stroke down the margin stays ink). Taller than three lines: ink.
+- **Covered lines** (`linesOfBox`): every line the box overlaps by at least two thirds of its
+  height, so a box only reaching into the next line commits its own line; a small box commits the
+  line of its centre, as before.
+- **Row**: `line` is the first line, `lines` how many (absent: one); the id stays by the first
+  line. A box over any line of an existing todo row re-commits that row (R10b).
+- **Ink** (`gatherRow(line, …, count)`): the strokes of all covered lines, in reading order (line
+  by line, then by number). Recognition gets them in that order.
+- **Dot and replacement**: a dot in the margin of any covered line belongs to the row; the typed
+  text box spans all its lines.

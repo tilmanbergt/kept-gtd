@@ -4,13 +4,14 @@
  * Decided from where a stroke lies and how big it is, never from its colour: the user may write
  * with any pen. Pure.
  *
- * - a *box*: a small, roughly square stroke in a writing line's box margin - commits the row;
+ * - a *box*: a small, roughly square stroke in a writing line's box margin - commits the row; a
+ *   tall box that clearly covers two or three lines commits them as one todo;
  * - a *gutter line*: a tall, narrow stroke in the schedule's gutter - commits a meeting;
  * - a *dot*: a tiny stroke in the box margin or the gutter - confirms (R9) or re-reads (R9a);
  * - a *trail*: the lasso's own trail; everything else is *ink*.
  */
 import type {PxRect} from '../marks';
-import {BOX_MARGIN, clockOf, GUTTER, LINE_PX, lineBand, lineIndexAt, minutesOf, SLOTS, SNAP_MINUTES, slotTimeAt, zoneOf} from './layout';
+import {BOX_MARGIN, clockOf, GUTTER, LINE_COUNT, LINE_PX, lineBand, lineIndexAt, minutesOf, SLOTS, SNAP_MINUTES, slotTimeAt, zoneOf} from './layout';
 
 /** The pen colours Kept sets on the user's commit stroke (D16; the NOTE app's grey values). */
 export const PEN = {black: 0x00, darkGrey: 0x9d, lightGrey: 0xc9} as const;
@@ -20,6 +21,12 @@ export type FeedbackColour = keyof typeof PEN;
 export const DOT_MAX_PX = 16;
 /** A box is at least this wide and high, and fits in the box margin and its line. */
 export const BOX_MIN_PX = 18;
+/** A box covers at most this many writing lines (one todo written over several lines). */
+export const MAX_BOX_LINES = 3;
+/** A tall box may be this many times higher than wide (a narrow rectangle down the margin). */
+const TALL_BOX_RATIO = 7;
+/** A line counts as covered by a tall box when the box overlaps this share of its height. */
+const COVER_SHARE = 2 / 3;
 /** A gutter line spans at least a quarter hour's height, less a little for a short stroke. */
 export const GUTTER_MIN_PX = 22;
 
@@ -47,9 +54,9 @@ export function classifyStroke({rect, trail = false}: ClassifiedInput): StrokeCl
   const w = width(rect);
   const h = height(rect);
   if (zone === 'box') {
-    const fits = w <= BOX_MARGIN.right - BOX_MARGIN.left + 8 && h <= LINE_PX + 8;
-    const square = w >= BOX_MIN_PX && h >= BOX_MIN_PX && w / h <= 2.5 && h / w <= 2.5;
-    return fits && square ? 'box' : 'ink';
+    const fits = w <= BOX_MARGIN.right - BOX_MARGIN.left + 8 && h <= MAX_BOX_LINES * LINE_PX + 8;
+    const shaped = w >= BOX_MIN_PX && h >= BOX_MIN_PX && w / h <= 2.5 && h / w <= (h > LINE_PX + 8 ? TALL_BOX_RATIO : 2.5);
+    return fits && shaped ? 'box' : 'ink';
   }
   const narrow = w <= GUTTER.right - GUTTER.left + 8;
   return narrow && h >= GUTTER_MIN_PX && h >= 2 * w ? 'gutterLine' : 'ink';
@@ -71,16 +78,36 @@ export function lineOfBox(rect: PxRect): number | null {
 }
 
 /**
- * The strokes of writing line `line`: right of the box margin, centre inside the line's band
- * (a descender reaching into the next line still belongs to its own), not a trail and not one
- * of `owned` (boxes, dots, what Kept wrote). Returned in page order of their numbers.
+ * The writing lines a box commits: every line it clearly covers (at least two thirds of the
+ * line's height - touching the next line doesn't count), at most `MAX_BOX_LINES`; a small box
+ * commits the line of its centre. Empty when it is outside the lines.
  */
-export function gatherRow(line: number, strokes: PlacedStroke[], owned: ReadonlySet<number> = new Set()): PlacedStroke[] {
-  const band = lineBand(line);
+export function linesOfBox(rect: PxRect): number[] {
+  const covered: number[] = [];
+  for (let index = 0; index < LINE_COUNT; index++) {
+    const band = lineBand(index);
+    const overlap = Math.min(rect.bottom, band.bottom) - Math.max(rect.top, band.top);
+    if (overlap >= COVER_SHARE * LINE_PX) {covered.push(index);}
+  }
+  if (covered.length > 0) {return covered.slice(0, MAX_BOX_LINES);}
+  const line = lineOfBox(rect);
+  return line === null ? [] : [line];
+}
+
+/**
+ * The strokes of writing line `line` - and of the `count - 1` lines below it for a todo written
+ * over several lines: right of the box margin, centre inside the lines' band (a descender
+ * reaching into the next line still belongs to its own), not a trail and not one of `owned`
+ * (boxes, dots, what Kept wrote). Returned in reading order: line by line, then by number.
+ */
+export function gatherRow(line: number, strokes: PlacedStroke[], owned: ReadonlySet<number> = new Set(), count = 1): PlacedStroke[] {
+  const top = lineBand(line).top;
+  const bottom = lineBand(line + Math.max(1, count) - 1).bottom;
+  const lineOf = (s: PlacedStroke) => lineIndexAt(centreY(s.rect)) ?? 0;
   return strokes
     .filter(s => !s.trail && !owned.has(s.num))
-    .filter(s => centreX(s.rect) >= BOX_MARGIN.right && centreY(s.rect) >= band.top && centreY(s.rect) < band.bottom)
-    .sort((a, b) => a.num - b.num);
+    .filter(s => centreX(s.rect) >= BOX_MARGIN.right && centreY(s.rect) >= top && centreY(s.rect) < bottom)
+    .sort((a, b) => lineOf(a) - lineOf(b) || a.num - b.num);
 }
 
 /** The strokes in the schedule's slots between `top` and `bottom` (page px), by their centre. */

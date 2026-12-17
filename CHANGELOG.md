@@ -18,7 +18,7 @@ or your project/area files are stored.
   part of today's page whenever it opens over it. Write a todo on a line and draw a box in its
   margin: Kept reads it in the background and files it (to the Project or Area its abbreviation
   names, else the Inbox) with the day page as its source; a gutter line beside the hours makes a
-  meeting at that time. The box turns dark grey, then black - or light grey when almost nothing
+  meeting at that time. A tall box over two or three lines takes them as one todo. The box turns dark grey, then black - or light grey when almost nothing
   was read, and the line waits as a mark in Daily's Inbox tab, drawn from its strokes; saved
   there, the box turns black. A dot in a black box (or right away,
   or when Kept opens) replaces the handwriting and the box with a typed text box (`☐ Call Lena`); an edit in

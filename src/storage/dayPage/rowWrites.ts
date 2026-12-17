@@ -31,8 +31,10 @@ export function rowBoxText(row: Row, text: string): string {
 function boxRect(row: Row): {x: number; y: number; width: number; height: number} {
   if (row.kind === 'todo' && row.line !== null) {
     // From the box margin on: the typed `☐` stands where the drawn box was.
+    // Over every line the box covered (a todo written over several lines).
     const r = lineTextRect(row.line);
-    return {x: BOX_MARGIN.left + 8, y: r.top + 14, width: r.right - BOX_MARGIN.left - 16, height: r.bottom - r.top - 20};
+    const bottom = lineTextRect(row.line + (row.lines ?? 1) - 1).bottom;
+    return {x: BOX_MARGIN.left + 8, y: r.top + 14, width: r.right - BOX_MARGIN.left - 16, height: bottom - r.top - 20};
   }
   const band = slotBand(row.start ?? '', row.end ?? '');
   return {x: SLOTS.left + 8, y: band.top + 4, width: SLOTS.right - SLOTS.left - 16, height: Math.max(40, band.bottom - band.top - 8)};
