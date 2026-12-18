@@ -232,7 +232,7 @@ scenario('A meeting whose abbreviation was read only on a second gutter line mov
   });
 });
 
-scenario('A tall box over two lines takes them as one todo, and its text box covers both', {feature: 'Day page', design: DESIGN, help: 'day-page.md#a-todo-over-several-lines'}, () => {
+scenario('A tall box over two lines takes them as one todo, typed onto the lines its text needs', {feature: 'Day page', design: DESIGN, help: 'day-page.md#a-todo-over-several-lines'}, () => {
   given('today\'s page is open', () => onTodaysPage());
   when('I write "Call Lena about" on line 6, "the bulbs" on line 7, and draw one tall box over both lines', async () => {
     await write(0, rowStrokes(6, ['Call', 'Lena', 'about']));
@@ -243,7 +243,7 @@ scenario('A tall box over two lines takes them as one todo, and its text box cov
     expect(sectionLines(INBOX_FILE, 'Tasks')).toEqual([expect.stringMatching(/^- \[ \] Call Lena about the bulbs \[/)]);
   });
   when('I put a dot in the margin of the second line', () => write(0, [boxDot(7)]));
-  then('one text box "☐ Call Lena about the bulbs" stands over both lines', () => {
+  then('one text box "☐ Call Lena about the bulbs" replaces the handwriting of both lines', () => {
     const box = device().sdk.pageElements(DAYS_NOTE, 0).find(el => el.userData === 'kept:day:row:2026-12-15-l6');
     expect(box?.textBox?.textContentFull).toBe('☐ Call Lena about the bulbs');
     expect(device().sdk.pageElements(DAYS_NOTE, 0).filter(el => el.type === 0 && !el.userData)).toEqual([]);

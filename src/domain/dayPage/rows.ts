@@ -116,9 +116,38 @@ export function onDot(row: Row, mode: ReplaceMode, hasInk: boolean): Step {
   }
 }
 
-/** The ink was replaced by Kept's text box. */
-export function onReplaced(row: Row): Row {
-  return {...row, state: 'replaced'};
+/**
+ * The ink was replaced by Kept's text box. A todo then holds only the `lines` its typed text
+ * needs: a todo written over two lines that types onto one leaves the second line free.
+ */
+export function onReplaced(row: Row, lines?: number): Row {
+  if (row.kind !== 'todo' || lines === undefined) {return {...row, state: 'replaced'};}
+  return {...row, state: 'replaced', lines: Math.max(1, Math.min(lines, row.lines ?? 1))};
+}
+
+/** Whether todo row `row` holds writing line `line`. */
+export function spansLine(row: Row, line: number): boolean {
+  return row.kind === 'todo' && row.line !== null && line >= row.line && line < row.line + (row.lines ?? 1);
+}
+
+/**
+ * The todo row a box over writing lines `covered` commits again (R10b): one whose first line the
+ * box covers, or one whose handwriting is still on a covered line. A typed row's lower lines hold
+ * no handwriting, so a box there starts a row of its own.
+ */
+export function recommitTarget(rows: ReadonlyArray<Row>, covered: ReadonlyArray<number>): Row | null {
+  const todos = rows.filter(r => r.kind === 'todo' && r.line !== null);
+  return todos.find(r => covered.includes(r.line!)) ?? todos.find(r => r.state !== 'replaced' && covered.some(l => spansLine(r, l))) ?? null;
+}
+
+/** The todo row a dot on writing line `line` belongs to: the row starting there, else the row holding it. */
+export function todoRowAt(rows: ReadonlyArray<Row>, line: number): Row | null {
+  return rows.find(r => r.kind === 'todo' && r.line === line) ?? rows.find(r => spansLine(r, line)) ?? null;
+}
+
+/** The rows that held line `line` before a new row started there, each ending just above it. */
+export function cutAbove(rows: ReadonlyArray<Row>, line: number): Row[] {
+  return rows.filter(r => spansLine(r, line) && r.line! < line).map(r => ({...r, lines: line - r.line!}));
 }
 
 /** A step failed; the write window reruns it. */

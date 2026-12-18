@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-345 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+349 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -855,6 +855,39 @@ Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replac
 
 Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
 
+### A todo written over two lines that fits on one once typed frees the second line for a new todo
+
+- **Given** "Call Lena about the bulbs" was written over lines 6 and 7, boxed, and typed with a dot
+- **When** I write "Water plants" on line 7, box it and put a dot in its box
+- **Then** there are two todos, and the first keeps its text
+- **And** each row has one text box on its own line
+
+Test: `__tests__/scenarios/dayPageRowLines.test.tsx` · help: `day-page.md#a-todo-over-several-lines`
+
+### Opening Kept after a second todo on a typed row's line changes neither todo
+
+- **Given** a typed two-line todo, and "Water plants" typed on its second line
+- **When** I open Kept from the day page
+- **Then** both todos are as they were written
+
+Test: `__tests__/scenarios/dayPageRowLines.test.tsx` · help: `day-page.md#back-to-the-page`
+
+### A dot NOTE announces twice replaces the row once and reads nothing back
+
+- **Given** "Call Lena" was filed from line 2, and NOTE announces every stroke twice
+- **When** I put a dot in its box
+- **Then** the row has one text box, and the repeated dot was ignored
+
+Test: `__tests__/scenarios/dayPageRowLines.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### A new box on a typed row's first line leaves the row with one text box
+
+- **Given** "Call Lena" was filed from line 2 and typed with a dot
+- **When** I write "tomorrow" on line 2, draw a new box there and put a dot in it
+- **Then** the row still has exactly one text box
+
+Test: `__tests__/scenarios/dayPageRowLines.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
 ### A day-page mark shows its handwriting, typed and saved it is filed and its box turns black
 
 - **Given** a light-grey row waits as a mark
@@ -1077,13 +1110,13 @@ Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writin
 
 Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-meeting`
 
-### A tall box over two lines takes them as one todo, and its text box covers both
+### A tall box over two lines takes them as one todo, typed onto the lines its text needs
 
 - **Given** today's page is open
 - **When** I write "Call Lena about" on line 6, "the bulbs" on line 7, and draw one tall box over both lines
 - **Then** one todo with the text of both lines
 - **When** I put a dot in the margin of the second line
-- **Then** one text box "☐ Call Lena about the bulbs" stands over both lines
+- **Then** one text box "☐ Call Lena about the bulbs" replaces the handwriting of both lines
 
 Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#a-todo-over-several-lines`
 

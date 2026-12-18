@@ -1,4 +1,4 @@
-import {onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, Row, rowId} from '../../../src/domain/dayPage/rows';
+import {cutAbove, onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, recommitTarget, Row, rowId, spansLine, todoRowAt} from '../../../src/domain/dayPage/rows';
 
 const fresh = {id: rowId('todo', '2026-12-15', 3), kind: 'todo' as const, notePath: '/n.note', page: 0, date: '2026-12-15', line: 3, start: null, end: null, commitNum: 12};
 const item = {owner: 'inbox' as const, path: '/Inbox', kind: 'task' as const, text: 'Call Lena'};
@@ -67,5 +67,44 @@ describe('rows', () => {
     expect(overlaps({start: '10:00', end: '11:00'}, {start: '10:30', end: '12:00'})).toBe(true);
     expect(overlaps({start: '10:00', end: '11:00'}, {start: '11:00', end: '12:00'})).toBe(false);
     expect(rowId('meeting', '2026-12-15', '10:00')).toBe('2026-12-15-s10:00');
+  });
+
+  describe('the lines a todo row holds', () => {
+    const todo = (line: number, lines: number, state: Row['state']): Row => ({...received(), id: rowId('todo', '2026-12-15', line), line, lines, state});
+
+    it('a typed todo keeps only the lines its text needs, never more than it held', () => {
+      expect(onReplaced(todo(6, 2, 'recognised'), 1)).toEqual(expect.objectContaining({state: 'replaced', lines: 1}));
+      expect(onReplaced(todo(6, 2, 'recognised'), 3).lines).toBe(2);
+      expect(onReplaced(todo(6, 2, 'recognised'), 0).lines).toBe(1);
+      expect(onReplaced(todo(6, 2, 'recognised')).lines).toBe(2);
+    });
+
+    it('spansLine: from the first line down', () => {
+      expect([5, 6, 7, 8].map(l => spansLine(todo(6, 2, 'received'), l))).toEqual([false, true, true, false]);
+    });
+
+    it('a box on a typed row\'s lower line starts a new row; on its first line, or over handwriting, it commits that row again', () => {
+      const typed = todo(6, 2, 'replaced');
+      expect(recommitTarget([typed], [7])).toBeNull();
+      expect(recommitTarget([typed], [6])).toBe(typed);
+      const written = todo(6, 2, 'recognised');
+      expect(recommitTarget([written], [7])).toBe(written);
+      expect(recommitTarget([written], [9])).toBeNull();
+    });
+
+    it('a row starting on a line comes first for a box and a dot there', () => {
+      const old = todo(6, 2, 'replaced');
+      const below = todo(7, 1, 'recognised');
+      expect(recommitTarget([old, below], [7])).toBe(below);
+      expect(todoRowAt([old, below], 7)).toBe(below);
+      expect(todoRowAt([old, below], 6)).toBe(old);
+      expect(todoRowAt([old], 7)).toBe(old);
+      expect(todoRowAt([old], 8)).toBeNull();
+    });
+
+    it('a new row on a held line cuts the row above it short', () => {
+      expect(cutAbove([todo(6, 3, 'replaced'), todo(2, 1, 'replaced')], 7)).toEqual([expect.objectContaining({line: 6, lines: 1})]);
+      expect(cutAbove([todo(7, 2, 'replaced')], 7)).toEqual([]);
+    });
   });
 });

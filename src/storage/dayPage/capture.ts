@@ -18,7 +18,7 @@ import {DayLayout, PAGE, slotBand, yOfTime, zoneOf} from '../../domain/dayPage/l
 import type {MeetingBar} from '../../domain/dayPage/printed';
 import {isDayNotePath} from '../../domain/dayPage/pageRef';
 import {normalizeNotePath} from '../../domain/returnContext';
-import {Effect, onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, Row, rowId, Step} from '../../domain/dayPage/rows';
+import {cutAbove, Effect, onCommit, onDot, onFailed, onFiled, onMarkFinished, onRecognised, onReplaced, overlaps, recommitTarget, Row, rowId, Step, todoRowAt} from '../../domain/dayPage/rows';
 import {normaliseRowText} from '../../domain/dayPage/text';
 import {HostQueue} from '../../domain/hostQueue';
 import {PageWriteGate} from '../../domain/pageWriteGate';
@@ -54,10 +54,12 @@ export const CHANGED_IN_KEPT = 'changed in Kept';
 const SHAPE_TYPE = 700;
 /** How far (page pixels) a dot may be from the lower end of a meeting's gutter line. */
 const DOT_REACH = 30;
+/** A dot NOTE announces again at the same number and place within this time is the same dot. */
+const DOT_REPEAT_MS = 10_000;
 
 const record = new PenUpRecord();
 /** Pen-ups ignored as repeats, for the log. */
-const counts = {repeated: 0, sameCommit: 0};
+const counts = {repeated: 0, sameCommit: 0, sameDot: 0};
 const queue = new HostQueue((label, error) => logError('dayPage: job failed', label, errorMessage(error)));
 /** Held by every page edit of the day page (capture jobs and the write window). */
 export const dayPageGate = new PageWriteGate();
@@ -210,7 +212,7 @@ async function onSignal(entry: RecordEntry, cls: StrokeClass): Promise<void> {
   const job: Job = {settings, dayPage, path, page: entry.page, date, layout, at: entry.at, dotRect: cls === 'dot' ? entry.rect : null};
   if (cls === 'box') {await onBox(job, entry, entry.rect);}
   else if (cls === 'gutterLine') {await onGutterLine(job, entry, entry.rect);}
-  else {await onDotStroke(job, entry.rect);}
+  else {await onDotStroke(job, entry, entry.rect);}
 }
 
 /** The strokes the record holds for a page of a note. */
@@ -258,10 +260,15 @@ function isSameCommit(row: Row, entry: RecordEntry): boolean {
 async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
   const covered = linesOfBox(job.layout, rect);
   if (covered.length === 0) {return;}
-  // A box over lines of an earlier row commits that row again (R10b), whichever line it starts on.
-  const earlier = (await rowsOfDay(job.path, job.date)).find(r => r.kind === 'todo' && r.line !== null && covered.some(l => spans(r, l))) ?? null;
+  // A box over a row's first line, or over its handwriting, commits that row again (R10b).
+  const rows = await rowsOfDay(job.path, job.date);
+  const earlier = recommitTarget(rows, covered);
   if (earlier && isSameCommit(earlier, entry)) {return;}
   const line = earlier?.line !== undefined && earlier.line !== null ? Math.min(earlier.line, covered[0]) : covered[0];
+  // A new row on a line a typed row still held: that row ends above it.
+  if (!earlier) {
+    for (const cut of cutAbove(rows, line)) {await putRow(cut);}
+  }
   const last = covered[covered.length - 1];
   const lines = Math.min(MAX_BOX_LINES, last - line + 1);
   const id = earlier?.id ?? rowId('todo', job.date, line);
@@ -271,10 +278,6 @@ async function onBox(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry
   await run(job, onCommit(earlier, fresh, ink.length > 0));
 }
 
-/** Whether todo row `row` covers writing line `line`. */
-function spans(row: Row, line: number): boolean {
-  return row.line !== null && line >= row.line && line < row.line + (row.lines ?? 1);
-}
 
 async function onGutterLine(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
   const times = gutterTimes(job.layout, rect);
@@ -287,12 +290,28 @@ async function onGutterLine(job: Job, entry: RecordEntry, rect: NonNullable<Reco
   await run(job, onCommit(earlier, fresh, ink.length > 0));
 }
 
-async function onDotStroke(job: Job, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
+/**
+ * NOTE can announce a dot again with a new id, moments later (also after Kept changed the page):
+ * the same number at the same place within DOT_REPEAT_MS is the dot already handled.
+ */
+function isRepeatedDot(job: Job, entry: RecordEntry, rect: PxRect): boolean {
+  const repeat = entriesOf(job.path, job.page).some(
+    e => e !== entry && e.num === entry.num && !!e.rect && sameStroke(e.rect, rect) && e.at <= entry.at && entry.at - e.at <= DOT_REPEAT_MS,
+  );
+  if (repeat) {
+    counts.sameDot += 1;
+    log('dayPage: dot again, ignored', `sameDot=${counts.sameDot}`);
+  }
+  return repeat;
+}
+
+async function onDotStroke(job: Job, entry: RecordEntry, rect: NonNullable<RecordEntry['rect']>): Promise<void> {
+  if (isRepeatedDot(job, entry, rect)) {return;}
   const rows = await rowsOfDay(job.path, job.date);
   let row: Row | null = null;
   if (zoneOf(job.layout, rect) === 'box') {
     const line = lineOfBox(job.layout, rect);
-    row = line === null ? null : rows.find(r => r.kind === 'todo' && spans(r, line)) ?? null;
+    row = line === null ? null : todoRowAt(rows, line);
   } else {
     // A dot at the lower end of a meeting's gutter line or bar (where the line ended, else its end time).
     const y = (rect.top + rect.bottom) / 2;
@@ -352,9 +371,9 @@ async function perform(job: Job, row: Row, effect: Effect): Promise<Step | null>
         // todo's text box (`☐ …` where the box was), a meeting's bar and title (layouts design L10).
         const commit = rectOfNum(row, row.commitNum);
         const bar = row.kind === 'meeting' ? meetingBarOf(job, row) : null;
-        await withGate(() => replaceRow(job.layout, row, job.page, job.path, [...inkRects(row), ...(commit ? [commit] : []), ...(job.dotRect ? [job.dotRect] : [])], bar));
+        const {lines} = await withGate(() => replaceRow(job.layout, row, job.page, job.path, [...inkRects(row), ...(commit ? [commit] : []), ...(job.dotRect ? [job.dotRect] : [])], bar));
+        return {row: onReplaced(row, lines), effects: []};
       }
-      return {row: onReplaced(row), effects: []};
     case 'readBack':
       await readBack(job, row);
       return null;

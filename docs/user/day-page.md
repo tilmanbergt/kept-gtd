@@ -75,7 +75,7 @@ Drawn the box before writing? A box on an empty line waits; once the line is wri
 
 ### A todo over several lines
 
-A todo too long for one line can go on two or three lines: draw one tall box down the margin that clearly covers all of them - a rectangle about twice as high as wide for two lines. Kept reads the lines in order as one todo, and its typed text box covers them all; a dot in the margin of any of its lines works. A box that only reaches a little into the next line takes its own line alone, and a line outside the box stays a note.
+A todo too long for one line can go on two or three lines: draw one tall box down the margin that clearly covers all of them - a rectangle about twice as high as wide for two lines. Kept reads the lines in order as one todo; a dot in the margin of any of its lines works. Its typed text box takes only the lines the typed text needs, so a line it no longer uses is free for a new todo. A box that only reaches a little into the next line takes its own line alone, and a line outside the box stays a note.
 
 ## Writing a meeting
 

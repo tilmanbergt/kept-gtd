@@ -19,7 +19,7 @@ import {PxRect} from '../../domain/marks';
 import {buildTextboxElement} from '../../supernote/noteElements';
 import {Element, getElements} from '../../supernote/noteFileApi';
 import {deleteManaged, replaceStrokes, saveNote} from '../../supernote/pageEdits';
-import {oneLine} from '../../supernote/textboxMetrics';
+import {measureTextHeight, oneLine} from '../../supernote/textboxMetrics';
 import {log} from '../../utils/log';
 import {meetingBarElements} from './refresh';
 
@@ -31,26 +31,51 @@ const OPEN_BOX = '☐ ';
 
 const marker = (row: Row) => ({prefix: ROW_PREFIX, role: 'row', id: row.id, editable: true});
 
-/** A todo row's text box: over every line its box covered, the `☐` where the drawn box was. */
-function todoElement(layout: DayLayout, row: Row, page: number, text: string): Promise<Element> {
+/** Where a todo row's text box goes over `lines` writing lines from the row's first: the `☐` where the drawn box was. */
+function todoRect(layout: DayLayout, row: Row, lines: number): {x: number; y: number; width: number; height: number} {
   const line = row.line ?? 0;
   const r = lineTextRect(layout, line);
-  const bottom = lineTextRect(layout, line + (row.lines ?? 1) - 1).bottom;
+  const bottom = lineTextRect(layout, line + lines - 1).bottom;
   const inset = Math.round(layout.linePx / 6);
-  const rect = {x: layout.boxMargin.left + 8, y: r.top + inset, width: r.right - layout.boxMargin.left - 16, height: bottom - r.top - inset - 6};
-  return buildTextboxElement({text: `${OPEN_BOX}${text}`, ...rect, fontSize: ROW_FONT, userData: managedUserData(ROW_PREFIX, 'row', row.id), pageNum: page, editable: true});
+  return {x: layout.boxMargin.left + 8, y: r.top + inset, width: r.right - layout.boxMargin.left - 16, height: bottom - r.top - inset - 6};
+}
+
+/** A todo row's text box over `lines` writing lines (default: every line the row holds). */
+function todoElement(layout: DayLayout, row: Row, page: number, text: string, lines = row.lines ?? 1): Promise<Element> {
+  return buildTextboxElement({text: `${OPEN_BOX}${text}`, ...todoRect(layout, row, lines), fontSize: ROW_FONT, userData: managedUserData(ROW_PREFIX, 'row', row.id), pageNum: page, editable: true});
+}
+
+/** How many of the row's writing lines its typed text needs (at least one, at most the lines it holds). */
+async function linesNeeded(layout: DayLayout, row: Row, text: string): Promise<number> {
+  const held = row.lines ?? 1;
+  if (held <= 1) {return 1;}
+  const rect = todoRect(layout, row, 1);
+  const {heightPx} = await measureTextHeight(`${OPEN_BOX}${text}`, rect.width, ROW_FONT);
+  // The first line's box is `rect.height` tall; every further line adds a whole line.
+  return Math.max(1, Math.min(held, 1 + Math.ceil(Math.max(0, heightPx - rect.height) / layout.linePx)));
+}
+
+/** The exact markers of a row's elements: its text box and, for a meeting, its bar. */
+function rowMarkers(row: Row): string[] {
+  return [managedUserData(ROW_PREFIX, 'row', row.id), managedUserData(ROW_PREFIX, 'rowbar', row.id)];
 }
 
 /**
  * Replaces the strokes at `rects` (the row's ink, the commit stroke, the dot) by the row's typed
- * version; a meeting needs its `bar` (its column beside the day's other meetings).
+ * version; a meeting needs its `bar` (its column beside the day's other meetings). A text box or
+ * bar the row already has goes first, so a row never has two. Returns the writing lines a todo's
+ * text box takes (a meeting: its row's lines unchanged).
  */
-export async function replaceRow(layout: DayLayout, row: Row, page: number, path: string, rects: PxRect[], bar: MeetingBar | null = null): Promise<number> {
+export async function replaceRow(layout: DayLayout, row: Row, page: number, path: string, rects: PxRect[], bar: MeetingBar | null = null): Promise<{deleted: number; lines: number | undefined}> {
   const text = row.text ?? '';
-  const elements = row.kind === 'meeting' && bar ? await meetingBarElements(layout, bar, text, page, marker(row)) : [await todoElement(layout, row, page, text)];
+  const lines = row.kind === 'todo' ? await linesNeeded(layout, row, text) : undefined;
+  const elements = row.kind === 'meeting' && bar ? await meetingBarElements(layout, bar, text, page, marker(row)) : [await todoElement(layout, row, page, text, lines)];
+  const markers = rowMarkers(row);
+  await saveNote();
+  const old = await deleteManaged(path, page, userData => markers.includes(userData ?? ''), true);
   const {deleted} = await replaceStrokes(page, path, rects, elements);
-  log('dayPage: row replaced', row.kind, `deleted=${deleted}`);
-  return deleted;
+  log('dayPage: row replaced', row.kind, `deleted=${deleted}`, `oldBoxes=${old.deleted}`, `lines=${lines ?? '-'}`);
+  return {deleted, lines};
 }
 
 /**
