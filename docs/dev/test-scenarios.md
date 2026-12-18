@@ -5,7 +5,7 @@
 > `npm run check`; a change to this file shows which tested behavior a change adds or alters.
 > What the fake device cannot show is tested on the device instead (`RELEASING.md`).
 
-295 scenarios, 12 of them smoke (`npm run check -- --smoke`).
+349 scenarios, 12 of them smoke (`npm run check -- --smoke`).
 
 ## Agreements
 
@@ -652,6 +652,481 @@ Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#what-appears
 - **Then** Garden's area.txt has it done with today's completion date
 
 Test: `__tests__/scenarios/smoke/daily.test.tsx` · help: `daily.md#schedule-and-cards`
+
+## Day page
+
+### + Page on a Saturday makes the page with the Weekend layout
+
+- **Given** Workday is for Monday to Friday and Weekend for Saturday and Sunday; it is Saturday
+- **When** I tap "+ Page" on Daily
+- **Then** the page has Weekend's template, and the registry holds its values
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#the-page`
+
+### A page keeps its layout after the layout changed
+
+- **Given** today's page was made with Workday (8 mm lines)
+- **And** then Workday's lines were changed to 7 mm
+- **When** I write "Call Lena" on the old page's line 12 and box it
+- **Then** the row is read with the page's own grid: filed, box black
+- **And** the page kept its template
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#the-page`
+
+### A page made before layouts (day-page-a5x-v1.png) still captures
+
+- **Given** today's page was made with the first day template
+- **When** I write "Buy bulbs" on line 13 and draw its box
+- **Then** the todo is filed and its box turns black
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A page with a day keyword but another template is not read
+
+- **Given** a page of the day note carries today's keyword but a plain template
+- **When** I write a row and draw a box
+- **Then** nothing is filed and no stroke changes colour
+- **And** Kept opens again without an error
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#the-page`
+
+### With a context chosen on Daily, the page prints only its todos; Due only prints the due ones, overdue first
+
+- **Given** Garden and Team have Next and due todos, and "Work" (Team) is chosen on Daily
+- **When** I start today's page
+- **Then** only Team's todos are printed: due ones first, then the rest
+- **When** the layout prints "Due only" and Kept opens over the page
+- **Then** only what is due today or earlier is printed
+- **When** no context is chosen
+- **Then** every due todo is printed, overdue first
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#printed-todos`
+
+### A todo written on today's page is not printed on it
+
+- **Given** today's page is open; Garden has "Buy bulbs" as a Next todo
+- **When** I write "Call Lena #GA #next" on the page, box it, and Kept opens over the page again
+- **Then** Garden has the todo, and the page prints the others but not it
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#printed-todos`
+
+### A meeting written in the gutter becomes a bar like a printed one; a dot at the bar's end takes an edited title
+
+- **Given** today's page is open
+- **When** I write "Sync Mieke" at 14:00, draw a gutter line to 15:30 and a dot at its end
+- **Then** the gutter line and the title ink are gone; a bar and the title stand at 14:00
+- **When** I change the title to "Sync Mieke garden" and put a dot at the bar's lower end
+- **Then** the meeting takes the new title
+
+Test: `__tests__/scenarios/dayPageLayouts.test.tsx` · help: `day-page.md#meetings-as-bars`
+
+### After an earlier day's page was put in front, a row on it is filed with that day
+
+- **Given** today's page was the first page, and a page for 14 Dec went in front of it
+- **When** I write a row on the first page (14 Dec now) and box it
+- **Then** its source is 14 Dec, not today
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#the-page`
+
+### A pending replacement lands on its day's page after the pages moved
+
+- **Given** a filed row waits to be replaced when Kept opens, and a page for 14 Dec went in front of it
+- **When** I open Kept from the day note
+- **Then** the text box is on today's page (now the second), the first page is untouched
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### An erased word is not read again when the row is boxed again
+
+- **Given** "Call Lena" was filed
+- **When** I erase "Lena" and the box, write "Mia" after it and box the row again
+- **Then** the one todo reads "Call Mia"
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A todo renamed in Kept is updated, not doubled, when its row is boxed again
+
+- **Given** "Call Lena" was filed and renamed in Kept to "Ring Lena"
+- **When** I add "today" on the page and box the row again
+- **Then** there is still one todo, with the row's new text
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A dot in the gutter replaces a meeting only at the lower end of its line
+
+- **Given** "Sync Mieke" was filed from 14:00 to 15:30
+- **When** I put a dot in the gutter at 14:45
+- **Then** nothing is replaced
+- **When** I put a dot at the line's lower end
+- **Then** the meeting is a bar with its title, as a printed one
+
+Test: `__tests__/scenarios/dayPageMovedPages.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### Day page off: Daily shows no Page pill and writes nothing
+
+- **Given** the Day page module is off (the default) and today has a meeting
+- **When** I open Kept on Daily
+- **Then** the day panel has no Page pill and no day note exists
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `features.md#experimental`
+
+### "+ Page" starts today's page in a new yearly note, with Kept's elements on it
+
+- **Given** the Day page module is on and today has a meeting and a Next todo
+- **When** I open Daily and tap "+ Page"
+- **Then** Days 2026 is created in Note/Days with today's page and its keyword
+- **And** the page holds the header, the meeting in its hour and the printed todo
+- **When** I tap the pill again
+- **Then** it opens today's page
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page-pill`
+
+### Pages of later and earlier days go into the note in date order
+
+- **Given** the Day page module is on
+- **When** I start tomorrow's page first, then today's
+- **Then** today's page comes before tomorrow's
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page`
+
+### A new year starts a new yearly note
+
+- **Given** it is 31 December and the Day page module is on
+- **When** I start tomorrow's page
+- **Then** it is the first page of Days 2027
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page`
+
+### Opened from the day page, the pill leads back to it, and the page follows a moved meeting
+
+- **Given** today's page exists
+- **When** the meeting moves to 14:00 and I open Kept from the day page
+- **Then** the pill says "‹ Page" and opens the page
+- **And** the meeting stands at its new hour on the page
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#back-to-the-page`
+
+### Opened from a PDF, "+ Page" explains why it can't create the note
+
+- **Given** the Day page module is on and Kept is opened from a PDF
+- **When** I tap "+ Page"
+- **Then** the status line says so and no note is created
+
+Test: `__tests__/scenarios/dayPagePill.test.tsx` · help: `day-page.md#the-page-pill`
+
+### A dot in a black box replaces the handwriting and the box with a typed open todo
+
+- **Given** "Call Lena" was filed from line 2
+- **When** I put a dot in its box
+- **Then** the row's handwriting, the drawn box and the dot are gone; a text box shows "☐ Call Lena"
+- **And** there is no tick, and the todo is still the one open todo
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### Replace "immediately": the handwriting is replaced as soon as the todo is filed
+
+- **Given** today's page is open with Replace handwriting set to immediately
+- **When** I write "Call Lena" and draw its box
+- **Then** a text box shows the todo without a dot
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#settings`
+
+### Replace "when Kept opens": a dot changes nothing on the page
+
+- **Given** a filed row, with Replace handwriting set to when Kept opens
+- **When** I put a dot in its box
+- **Then** the handwriting stays
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#settings`
+
+### An edit in the text box goes into the todo with the next dot
+
+- **Given** a row was replaced by its text box
+- **When** I change the text box to "☐ Call Lena about bulbs" and put a dot in the box
+- **Then** the one todo has the new text, still with the day page as its source
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### Changed in Kept and on the page: Kept's todo wins
+
+- **Given** a replaced row whose todo was renamed in Kept to "Ring Lena"
+- **When** I change the text box on the page as well and put a dot in the box
+- **Then** the todo keeps Kept's text
+
+Test: `__tests__/scenarios/dayPageReplace.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### A todo written over two lines that fits on one once typed frees the second line for a new todo
+
+- **Given** "Call Lena about the bulbs" was written over lines 6 and 7, boxed, and typed with a dot
+- **When** I write "Water plants" on line 7, box it and put a dot in its box
+- **Then** there are two todos, and the first keeps its text
+- **And** each row has one text box on its own line
+
+Test: `__tests__/scenarios/dayPageRowLines.test.tsx` · help: `day-page.md#a-todo-over-several-lines`
+
+### Opening Kept after a second todo on a typed row's line changes neither todo
+
+- **Given** a typed two-line todo, and "Water plants" typed on its second line
+- **When** I open Kept from the day page
+- **Then** both todos are as they were written
+
+Test: `__tests__/scenarios/dayPageRowLines.test.tsx` · help: `day-page.md#back-to-the-page`
+
+### A dot NOTE announces twice replaces the row once and reads nothing back
+
+- **Given** "Call Lena" was filed from line 2, and NOTE announces every stroke twice
+- **When** I put a dot in its box
+- **Then** the row has one text box, and the repeated dot was ignored
+
+Test: `__tests__/scenarios/dayPageRowLines.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### A new box on a typed row's first line leaves the row with one text box
+
+- **Given** "Call Lena" was filed from line 2 and typed with a dot
+- **When** I write "tomorrow" on line 2, draw a new box there and put a dot in it
+- **Then** the row still has exactly one text box
+
+Test: `__tests__/scenarios/dayPageRowLines.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### A day-page mark shows its handwriting, typed and saved it is filed and its box turns black
+
+- **Given** a light-grey row waits as a mark
+- **When** I open the mark from Daily's Inbox tab
+- **Then** its handwriting is drawn from its strokes
+- **When** I type "Order seeds" and save
+- **Then** the Inbox has the todo and the mark is gone
+- **And** the box on the page is black
+
+Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### A discarded day-page mark, asked without a bookmark, leaves the box light grey and the handwriting as it is
+
+- **Given** a light-grey row waits as a mark
+- **When** I open the mark and discard it
+- **Then** the mark is gone, nothing is filed, the box stays light grey
+
+Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### Writing the row more clearly and boxing it again closes its mark
+
+- **Given** a light-grey row waits as a mark
+- **When** I write it again and draw a new box
+- **Then** the todo is filed and the mark is gone
+
+Test: `__tests__/scenarios/dayPageRowMark.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### Note setups shows "Day page ›" only while the Day page is on
+
+- **Given** the Day page is off
+- **When** I open Settings → Note setups
+- **Then** there is no Day page row
+
+Test: `__tests__/scenarios/dayPageSettings.test.tsx` · help: `day-page.md#settings`
+
+### Day page settings: Save stores the draft, Cancel drops it
+
+- **Given** the Day page is on with the Workday layout
+- **When** I open Note setups → Day page
+- **Then** the layout, its values and the preview show
+- **When** I raise the line height and the printed todos, then Cancel
+- **Then** nothing is stored
+- **When** I copy Workday, give the copy Saturday and Sunday, choose "Due only" and Save
+- **Then** both layouts are stored, the copy for the weekend
+
+Test: `__tests__/scenarios/dayPageSettings.test.tsx` · help: `day-page.md#settings`
+
+### Day page settings: the last layout can't be deleted, a page that doesn't fit isn't saved
+
+- **Given** Note setups → Day page is open with one layout
+- **When** I tap Delete layout…
+- **Then** it is refused with the reason
+- **When** I set the hours to 4-23 with the toolbar on top and Save
+- **Then** the reason shows and nothing is stored
+- **And** the folder moves to "For all day pages", where a folder outside Note is refused
+
+Test: `__tests__/scenarios/dayPageSettings.test.tsx` · help: `day-page.md#settings`
+
+### Remove unused… deletes only the templates no recent page and no layout uses
+
+- **Given** three day templates: the current layout's, one a page of last week uses, one only a page of October uses
+- **When** I open Note setups → Day page → For all day pages
+- **Then** the templates line counts 2 in use and 1 unused
+- **When** I tap Remove unused… and confirm
+- **Then** only the unused template is gone; the others, my own picture and the Days note stay
+- **Given** a day template and the capture record exist
+- **Then** the kind is listed and checked, with its two files
+- **When** I remove only it
+- **Then** the template and the record are gone; the Days note stays
+
+Test: `__tests__/scenarios/dayPageSettings.test.tsx` · help: `day-page.md#unused-templates`
+
+### Day page off: Features shows only its switch, and nothing is drawn
+
+- **Given** Kept is open with the Day page module off (the default)
+- **When** I open Settings → Features
+- **Then** the switch is there, its settings are not, and no template was drawn
+
+Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
+
+### Day page on: Features points to its settings in Note setups
+
+- **Given** Settings → Features is open
+- **When** I switch Day page on
+- **Then** the module is stored on and the pointer to its settings shows, nothing else
+- **And** switching it off hides the pointer again
+
+Test: `__tests__/scenarios/dayPageSwitch.test.tsx`
+
+### Replace "when Kept opens": the handwriting is replaced the next time Kept opens over the page
+
+- **Given** a filed row, with Replace handwriting set to when Kept opens
+- **When** I open Kept from the day page
+- **Then** the row is a text box now
+
+Test: `__tests__/scenarios/dayPageWindow.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### A row whose reading failed is read again when Kept opens
+
+- **Given** the recognizer failed for a row
+- **When** I open Kept from the day page
+- **Then** the todo is filed and its box is black
+
+Test: `__tests__/scenarios/dayPageWindow.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### An edit on the page after the todo changed in Kept: Kept's text goes back into the box, and the status line says so
+
+- **Given** a replaced row whose todo was renamed in Kept to "Ring Lena"
+- **When** I change the text box on the page and open Kept from the day page
+- **Then** the todo keeps Kept's text and the text box shows it again
+- **And** the status line says the edit was not taken
+
+Test: `__tests__/scenarios/dayPageWindow.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### An edit on the page is taken when Kept opens
+
+- **Given** a replaced row
+- **When** I change its text box and open Kept from the day page, without a dot
+- **Then** the todo has the new text
+
+Test: `__tests__/scenarios/dayPageWindow.test.tsx` · help: `day-page.md#replacing-the-handwriting`
+
+### A row with a box becomes an Inbox todo from the day page, and the box turns black
+
+- **Given** today's page is open
+- **When** I write "Call Lena" on line 2 and draw a box in front of it
+- **Then** the Inbox has the todo with the day page as its source
+- **And** the box went dark grey, then black
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A row with a project or area abbreviation is filed there
+
+- **Given** today's page is open and Garden has the abbreviation GA
+- **When** I write "Buy bulbs #GA" and draw its box
+- **Then** Garden has the todo, without the abbreviation; the Inbox has nothing
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A gutter line makes a meeting at the snapped times, with no source
+
+- **Given** today's page is open
+- **When** I write "Sync Mieke" in the 14:00 slot and draw a gutter line from 14:00 to 15:30
+- **Then** the Inbox has the meeting from 14:00 to 15:30
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-meeting`
+
+### Too little read: the box turns light grey and the row waits as a mark in the Inbox tab
+
+- **Given** today's page is open
+- **When** I scribble six strokes that read as "o" and draw a box
+- **Then** nothing is filed, the box is light grey, and Daily's Inbox tab has a mark
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#colours-of-the-box`
+
+### A new box in a filed row updates its todo instead of adding a second
+
+- **Given** "Call Lena" on line 3 was filed
+- **When** I add "today" to the row and draw a box again
+- **Then** the one todo now reads "Call Lena today"
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### Strokes on a note that is no day page are left alone
+
+- **Given** Kept was opened from an ordinary note, with the Day page module on
+- **When** I write a row and draw a box where a day page has its margin
+- **Then** nothing is filed and no stroke changed
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md`
+
+### Colour feedback off: the todo is filed, no stroke is changed
+
+- **Given** today's page is open and Colour feedback is off
+- **When** I write a row and draw its box
+- **Then** it is filed and Kept modified nothing
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#settings`
+
+### Day page off: no pen-up listener, nothing filed
+
+- **Given** the module is off and the day note is open
+- **When** I write a row and draw its box
+- **Then** Kept is not listening and the Inbox is unchanged
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `features.md#experimental`
+
+### A todo from the day page opens its page from its card
+
+- **Given** "Buy bulbs #GA" was filed to Garden from today's page
+- **When** I open its card in Garden and tap where it comes from
+- **Then** the day note opens at that page
+- **Given** today's page is open and NOTE announces every stroke twice
+- **When** I write "Call Lena" and draw its box
+- **Then** one todo, and the box changed colour twice in all: dark grey, then black
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A meeting written on the page is not printed over it again when Kept opens
+
+- **Given** "Sync Mieke" was written in the 14:00 slot with a gutter line and filed
+- **When** I open Kept from the day page
+- **Then** the page has no printed text for that meeting
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#back-to-the-page`
+
+### An abbreviation added when the row is boxed again moves the todo there, without the tag
+
+- **Given** "Buy bulbs" was filed to the Inbox
+- **When** I add "#GA" and draw the box again
+- **Then** the todo is in Garden, without "#GA", and no longer in the Inbox
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-todo`
+
+### A meeting whose abbreviation was read only on a second gutter line moves to that area, without the tag
+
+- **Given** "Geb. Ax" was filed to the Inbox from 14:00 to 15:30
+- **When** I add "#GA" in front and draw the gutter line again
+- **Then** Garden has the meeting titled "Geb. Ax"; the Inbox has none
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#writing-a-meeting`
+
+### A tall box over two lines takes them as one todo, typed onto the lines its text needs
+
+- **Given** today's page is open
+- **When** I write "Call Lena about" on line 6, "the bulbs" on line 7, and draw one tall box over both lines
+- **Then** one todo with the text of both lines
+- **When** I put a dot in the margin of the second line
+- **Then** one text box "☐ Call Lena about the bulbs" replaces the handwriting of both lines
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#a-todo-over-several-lines`
+
+### A box only touching the next line takes its own line alone
+
+- **Given** today's page is open
+- **When** I write on lines 8 and 9 and box line 8 with a box reaching a little into line 9
+- **Then** the todo is line 8 only
+
+Test: `__tests__/scenarios/dayPageWriting.test.tsx` · help: `day-page.md#a-todo-over-several-lines`
 
 ## Engage
 

@@ -1311,6 +1311,44 @@ Load errors that replace a pane's content stay in place (`ui/LoadErrorNotice.tsx
 native selection toolbar does not work in the plugin host), `ui/useStableCallback.ts` (stable
 callbacks for memoized panels).
 
+### 2.14 Day page (experimental)
+
+A handwritten page per day in a yearly note (`Note/Days/Days <year>.note`), behind
+`modules.dayPage`. Detail: `docs/dev/history/technical-design-day-page.md`.
+
+**Pages.** `domain/dayPage/layout.ts` is the page's zone map (header, hours and gutter, printed
+todos, writing lines with their box margin); `pageRef.ts` names notes and pages (keyword
+`<date> day`) and the day source key; `storage/dayPage/dayNote.ts` finds, creates and opens
+pages; `refresh.ts` writes Kept's printed elements (`kept:day:print:<role>:<id>`) through
+`supernote/pageEdits.ts`'s `replaceManaged`; the template is drawn natively
+(`DayTemplateRenderer.kt`). Daily's day panel carries the Page pill (`ui/dayPage/`, `ui/NotebookPill.tsx`).
+
+**Pen-up capture** (`storage/dayPage/capture.ts`). Registered headless from `index.js` and App
+while the module is on (`supernote/penUpListener.ts`). The pen-up handler only notes each stroke
+in an in-memory record (`domain/penUpRecord.ts`) and queues work; the pen is never blocked. A
+box, gutter line or dot is classified by `domain/dayPage/ink.ts`; `rows.ts` is the pure commit
+state machine (event → next row state + effects), and capture executes the effects: recognise
+(`strokeRecognition`, `text.ts` like Quick Add), file (`filing.ts`, through `itemMutations`),
+restyle the user's stroke (colour feedback), mark, replace the ink with a text box
+(`rowWrites.ts`), read the text box back. Rows are kept in `<private>/day-page/record-<year>.json`
+(`record.ts`).
+
+**Host queue and page-write gate** (`domain/hostQueue.ts`, `domain/pageWriteGate.ts`). Every job
+that talks to NOTE - capture steps, the write window, the Page pill's printing - runs one at a
+time on the capture's host queue; every page edit (several calls: save, delete, insert, modify,
+save) holds the gate from its first change to its save.
+
+**Write window** (`storage/dayPage/writeWindow.ts`). When Kept opens over a day note, after the
+cache refresh: failed and cut-off rows run again, pending colours and replacements are applied,
+today's printed elements are rewritten, and today's text boxes are read back (an edit is taken
+while the item reads as Kept wrote it, else Kept's version wins and the status line says so).
+Page writes happen only in the note open in NOTE.
+
+**Marks.** A row read as too little becomes an ordinary open mark from its strokes
+(`createMarkFromStrokes`, `source: {kind: 'day'}`), without a picture or bookmark; the marks
+screen draws it (`ui/capture/StrokePicture.tsx`) and, on Save or Discard, settles the row
+(`settleDayMark`) instead of changing an icon.
+
 ---
 
 ## 3. Architectural rules

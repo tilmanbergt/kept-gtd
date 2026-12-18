@@ -144,7 +144,7 @@ Evidence:
 | Id | Promise | Ful. | Conf. | Kept true by | Why |
 |---|---|:-:|:-:|---|---|
 | 4.1 | Built for e-ink: pages, not scrolling; sharp; greyscale; refreshed when content appears | 3 | 3 | checklist | paged lists, greyscale, a refresh after loading; the capture screen and the settings column scroll |
-| 4.2 | Handwriting at the centre: you write in notes, and Kept turns what you wrote into commitments where you write it | 4 | 3 | test | lasso capture and marks turn handwriting into todos and agreements; Engage works on the page; recognition is the Supernote's, and Quick Add changes a recognised tag only on a tap and a date or time only when it can mean one thing, with Undo |
+| 4.2 | Handwriting at the centre: you write in notes, and Kept turns what you wrote into commitments where you write it | 4 | 3 | test | lasso capture and marks turn handwriting into todos and agreements; Engage works on the page; recognition is the Supernote's, and Quick Add changes a recognised tag only on a tap and a date or time only when it can mean one thing, with Undo; the experimental day page files a line when you box it, on the page you wrote it on |
 | 4.3 | Kept uses what the Supernote already does - notes, templates, keywords, links, the lasso - instead of building its own | 4 | 3 | test + checklist | notes, backgrounds, keywords, headings and links are the Supernote's; threads, loops and Engage are Kept's own, on top |
 | 4.4 | Calm: no notifications, timers or streaks; nothing pushes the next thing at you; there is room for rest | 5 | 4 | checklist | no notification, timer or streak code; nothing appears unasked |
 | 4.5 | Made first for the A5 X; other Supernote models are supported as far as they are checked | 4 | 3 | test | used daily on the A5 X; Manta, Nomad and landscape checked in simulation |
@@ -154,7 +154,7 @@ scrolling or fast touch; typing-first workflows as the default.
 
 Evidence:
 - 4.1: DEVELOPMENT-POLICY §8 "UI rules kept"
-- 4.2: __tests__/scenarios/smoke/captureTodo.test.tsx; __tests__/scenarios/agreements.test.tsx; __tests__/scenarios/engageMoment.test.tsx; __tests__/scenarios/pageSection.test.tsx; __tests__/scenarios/writingHelpTags.test.tsx; __tests__/scenarios/writingHelpDates.test.tsx; __tests__/scenarios/writingHelpLasso.test.tsx; __tests__/domain/writing/tagCheck.test.ts; __tests__/domain/writing/readDateTime.test.ts
+- 4.2: __tests__/scenarios/smoke/captureTodo.test.tsx; __tests__/scenarios/agreements.test.tsx; __tests__/scenarios/engageMoment.test.tsx; __tests__/scenarios/pageSection.test.tsx; __tests__/scenarios/writingHelpTags.test.tsx; __tests__/scenarios/writingHelpDates.test.tsx; __tests__/scenarios/writingHelpLasso.test.tsx; __tests__/domain/writing/tagCheck.test.ts; __tests__/domain/writing/readDateTime.test.ts; __tests__/scenarios/dayPageWriting.test.tsx; __tests__/scenarios/dayPageReplace.test.tsx
 - 4.3: __tests__/domain/noteKeywords.test.ts; __tests__/domain/noteHeadings.test.ts; __tests__/scenarios/meetingReflection.test.tsx; DEVELOPMENT-POLICY §8 "Fits the product principles"
 - 4.4: DEVELOPMENT-POLICY §8 "Fits the product principles"
 - 4.5: __tests__/scenarios/narrowScreen.test.tsx; __tests__/scenarios/screenSimulation.test.tsx; __tests__/scenarios/pageFrame.test.tsx

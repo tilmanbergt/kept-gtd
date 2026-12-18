@@ -38,6 +38,11 @@ import {collectOpenMarks, fileNameOf, groupMarks, markDate, MarkScope, OpenMark}
 import {findEnclosingItem, ResolvedParaPaths} from '../domain/settings';
 import {getCachedData, rebuildCache, setCachedInbox} from '../storage/dataCache';
 import {addMeetingToDestination, addTaskToDestination, buildMeeting, buildTask} from '../storage/itemMutations';
+import {settleDayMark} from '../storage/dayPage/capture';
+import {dayPageOf} from '../domain/dayPage/dayPageSettings';
+import {isDayNotePath} from '../domain/dayPage/pageRef';
+import {INTERNAL_STORAGE} from '../supernote/devicePaths';
+import StrokePicture from '../ui/capture/StrokePicture';
 import {
   cleanMarkDataOrphans,
   createMarkFromLasso,
@@ -103,6 +108,8 @@ interface Loaded {
   dataDir: string | null;
   /** The Note setups (thread types, loop kinds) for who an agreement is for. */
   noteSetups: NoteSetup[];
+  /** The day notes' folder: their marks have no bookmark. */
+  dayFolder: string;
 }
 
 type LassoRecognition = {state: 'recognizing' | 'done'; text: string; error: string | null};
@@ -174,7 +181,7 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
       } catch (e) {
         log('CaptureScreen: no private data folder', errorMessage(e));
       }
-      setLoaded({paths: cache.paths, currentNotePath, lasso, lassoPicture, lassoDestination, dataDir, noteSetups: settings.noteSetups});
+      setLoaded({paths: cache.paths, currentNotePath, lasso, lassoPicture, lassoDestination, dataDir, noteSetups: settings.noteSetups, dayFolder: `${INTERNAL_STORAGE}/${dayPageOf(settings).folder}`});
       const shownMs = Date.now() - t0;
       if (fromLasso) {setDestination(lassoDestination);}
       // Housekeeping, not awaited by the user.
@@ -403,7 +410,7 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
     else {onExit();}
   };
 
-  const onCaptureSaved = async (mode: CaptureSaveMode) => {
+  const onCaptureSaved = async (mode: CaptureSaveMode, savedText: string) => {
     // An agreement went to its owner's file: "& view" opens that Project or Area.
     const agreementItem = agreementSavedRef.current ? items.find(i => i.path === agreementSavedRef.current) : undefined;
     agreementSavedRef.current = null;
@@ -417,6 +424,7 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
       try {
         setBusy(true);
         const r = await finishMark(open, 'done', loaded?.currentNotePath ?? null);
+        if (r.day) {await settleDayMark(r.day.notePath, r.day.source, savedText);}
         if (!r.iconOk) {
           setInfo(`Saved. The bookmark in ${fileNameOf(open.absPath)} p${open.mark.page + 1} stays as it is (${r.iconDetail}).`);
         }
@@ -468,6 +476,7 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
     try {
       setBusy(true);
       const r = await finishMark(open, 'remove', loaded?.currentNotePath ?? null);
+      if (r.day) {await settleDayMark(r.day.notePath, r.day.source, null);}
       setInfo(
         r.iconOk
           ? `Discarded the mark in ${fileNameOf(open.absPath)} p${open.mark.page + 1}.`
@@ -490,7 +499,10 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
     discardAsk
       ? {
           kind: 'confirm',
-          text: `Discard mark "${discardLabel}" and remove its bookmark from ${fileNameOf(discardAsk.absPath)} p${discardAsk.mark.page + 1}?`,
+          // A day-page mark has no bookmark (technical-design-day-page.md §6.1).
+          text: loaded && isDayNotePath(discardAsk.absPath, loaded.dayFolder)
+            ? `Discard mark "${discardLabel}" from ${fileNameOf(discardAsk.absPath)} p${discardAsk.mark.page + 1}?`
+            : `Discard mark "${discardLabel}" and remove its bookmark from ${fileNameOf(discardAsk.absPath)} p${discardAsk.mark.page + 1}?`,
           detail: 'The handwriting in the note stays as it is.',
           actions: [{label: 'Discard', primary: true, onPress: () => runDiscard(discardAsk)}],
           onCancel: () => setDiscardAsk(null),
@@ -612,7 +624,11 @@ export default function CaptureScreen({request, onOpenItem, onOpenDaily, onExit}
                 </Text>
               ) : (
                 <View style={[styles.pictureBox, short && styles.pictureBoxShort, {borderColor: isDarkMode ? COLORS.borderDark : COLORS.textLight}]}>
-                  {pictureUri ? <Image source={{uri: pictureUri}} style={styles.picture} resizeMode="contain" /> : null}
+                  {selectedMark && selectedKey !== LASSO_KEY ? (
+                    <StrokePicture markId={selectedMark.mark.id} uri={pictureUri} style={styles.picture} />
+                  ) : pictureUri ? (
+                    <Image source={{uri: pictureUri}} style={styles.picture} resizeMode="contain" />
+                  ) : null}
                   {recognizing ? <Text style={styles.pictureNote}>recognizing…</Text> : null}
                 </View>
               )}

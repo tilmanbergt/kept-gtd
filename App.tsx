@@ -35,7 +35,7 @@ import {StatusProvider} from './src/ui/status/StatusProvider';
 import StatusFrame from './src/ui/status/StatusFrame';
 import {ENGAGE_BUTTON_ID, LASSO_BUTTON_ID, SIDEBAR_BUTTON_ID} from './src/domain/buttonIds';
 import {activeReviewSteps, isReviewOverdue} from './src/domain/reviewSteps';
-import {featuresOf} from './src/domain/features';
+import {featuresOf, modulesOf} from './src/domain/features';
 import {setFeatures, useFeatures} from './src/ui/featureStore';
 import {useWriteConflicts} from './src/ui/useWriteConflicts';
 import {useWhatsNewNotice} from './src/ui/useWhatsNewNotice';
@@ -58,6 +58,8 @@ import {clearReturnRecord, getReturnRecord, recordPluginOpen} from './src/storag
 import {loadSettings} from './src/storage/settingsStorage';
 import {FolderEntry, deleteTempTree, getPrivateTempDir, setOpenPathObserver} from './src/supernote/fileSystem';
 import {getCurrentNotePath, rememberLaunchNotePath} from './src/supernote/hostContext';
+import {refreshDayPageOnOpen} from './src/storage/dayPage/writeWindow';
+import {syncDayPageCapture} from './src/storage/dayPage/capture';
 import {appendDebugLogFile, writePerfTraceFile} from './src/supernote/diagnosticFiles';
 import {log, logError} from './src/utils/log';
 import {BUILD_INFO} from './src/generated/buildInfo';
@@ -337,6 +339,7 @@ function AppShell({onProfileSwitched}: {onProfileSwitched: () => void}): React.J
         perfEnable(loadedSettings.perfTracing === true);
         // Experimental switches + debug-log file (docs/dev/history/technical-design-about-debug-experimental.md).
         setFeatures(featuresOf(loadedSettings));
+        syncDayPageCapture(modulesOf(loadedSettings).dayPage);
         setActiveProfileId(loadedSettings.activeProfileId);
         setFileLogging(loadedSettings.debugLogging === true);
         setKeepTabsAlive(loadedSettings.keepTabsAlive !== false);
@@ -362,9 +365,10 @@ function AppShell({onProfileSwitched}: {onProfileSwitched: () => void}): React.J
         // and says why, and Finish, Load or Skip leave a cache that is built on use
         // (docs/dev/history/technical-design-fresh-start-profile.md §3.6).
         if (loadedSettings.setupAssistant !== 'pending') {
-          refreshCache(loadedSettings).catch(e =>
-            logError('App: background cache refresh failed', errorMessage(e)),
-          );
+          refreshCache(loadedSettings)
+            // Over today's day page: its printed elements follow what was just read (day page §5.2).
+            .then(() => refreshDayPageOnOpen(loadedSettings, currentPath))
+            .catch(e => logError('App: background cache refresh failed', errorMessage(e)));
         }
 
         // Where to land is one pure decision (domain/returnContext.ts's

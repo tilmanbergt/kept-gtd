@@ -58,7 +58,7 @@ async function render(tab: SettingsTab) {
 const texts = (r: TestRenderer.ReactTestRenderer) =>
   r.root.findAllByType(Text).map(t => [].concat(t.props.children).join(''));
 
-beforeAll(() => setFeatures({googleCalendar: true, gmail: true, closeOut: true}));
+beforeAll(() => setFeatures({googleCalendar: true, gmail: true, closeOut: true, dayPage: false}));
 
 describe('Settings tabs', () => {
   it.each<[SettingsTab, string]>([

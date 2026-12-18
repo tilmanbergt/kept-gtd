@@ -38,6 +38,7 @@ The list, each with where it is and how much there is:
 
 - *Settings*; *Gmail app password and calendar link* (for every profile); *Recent tags, learned corrections, recent places, calendar cache*: stored inside the plugin. Checking Settings checks the other two as well; you can uncheck them again.
 - *Lasso mark pictures and temporary files*: the plugin's private folder. [Open marks](lasso.md#processing-marks) lose their picture and handwriting - the line says how many; process them first.
+- *Day page templates and capture record*: `MyStyle/kept-gtd` and the plugin's private folder; only listed when there are some. Your Days notes are not in this list and stay ([Day page](day-page.md#unused-templates)).
 - *Debug and performance logs*: `EXPORT/kept-gtd/debug`.
 - *Demo space*: `Note/kept-gtd-demo` and the profile Demo. While the demo profile is active, it goes only together with the settings.
 - *Leftover save copies*: only listed when there are some.
@@ -72,7 +73,11 @@ Both lists belong to the active [profile](profiles-and-demo.md#profiles) and pag
 Switch parts of Kept GTD on or off, see [Features and integrations](features.md). The switches on the left take effect immediately:
 
 - [Project close-out](features.md#project-close-out): the checklist, outcomes and archive PDF when a project is done. Off: Done projects are archived directly.
-- [Experimental](features.md#experimental): the [Google Calendar](features.md#google-calendar) and [Gmail](features.md#gmail) integrations, and [Notebook contents](projects-and-areas.md#contents-experimental) - the headings list on a project's or area's [Notebook tab](projects-and-areas.md#the-notebook-tab)
+- [Experimental](features.md#experimental): the [Google Calendar](features.md#google-calendar) and [Gmail](features.md#gmail) integrations, [Notebook contents](projects-and-areas.md#contents-experimental) - the headings list on a project's or area's [Notebook tab](projects-and-areas.md#the-notebook-tab) - and the [Day page](day-page.md)
+
+When Google Calendar, Gmail and the Day page are all off, the right side says so.
+
+While the Day page is on, the right side says where [its settings](day-page.md#settings) are: Settings → Note setups → Day page.
 
 ### Google Calendar and Gmail
 

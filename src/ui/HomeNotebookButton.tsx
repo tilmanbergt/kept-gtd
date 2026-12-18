@@ -9,23 +9,21 @@
  *   `compact` lets it reach 7 dp into the row's padding above and below, so a
  *   one-line row with 7 dp padding (Daily's focus rows, Week's card header)
  *   keeps its height.
- * - `labeled`: icon + "Notebook" as a pill, for the Project/Area page header.
+ * - `labeled`: icon + "Notebook" as a pill (ui/NotebookPill.tsx), for the Project/Area page header.
  *
  * Until the state cache knows whether the file exists, the space is kept
  * empty, so the row doesn't reflow and no wrong icon is drawn.
  */
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import {HomeNotebook} from '../storage/homeNotebooks';
 import {NotebookIcon} from './icons';
-import {FONT, RADII} from './theme';
+import NotebookPill from './NotebookPill';
 
 /** Width the `icon` variant takes in a row (dp), for the rows' line estimates. */
 export const HOME_NOTEBOOK_ICON_WIDTH = 44;
 /** Height of the `icon` variant's touch target (dp); rows are at least this tall. */
 export const HOME_NOTEBOOK_ICON_HEIGHT = 36;
-
-const HIT_SLOP = {top: 8, bottom: 8, left: 8, right: 8};
 
 interface Props {
   nb: HomeNotebook | null;
@@ -50,12 +48,7 @@ export default function HomeNotebookButton({nb, onPress, variant, compact, textC
     );
   }
   if (!nb.known) return null;
-  return (
-    <Pressable onPress={() => onPress(nb)} accessibilityLabel={label} hitSlop={HIT_SLOP} style={[styles.pill, {borderColor}]}>
-      <NotebookIcon size={20} color={textColor} plus={!nb.exists} />
-      <Text style={[styles.pillText, {color: textColor}]}>Notebook</Text>
-    </Pressable>
-  );
+  return <NotebookPill label="Notebook" onPress={() => onPress(nb)} accessibilityLabel={label} plus={!nb.exists} textColor={textColor} borderColor={borderColor} />;
 }
 
 const styles = StyleSheet.create({
@@ -67,21 +60,5 @@ const styles = StyleSheet.create({
   },
   compact: {
     marginVertical: -7,
-  },
-  // Same outline, radius and margins as ui/PillButton.tsx, so it sits level with "Engage ›" next to it.
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: RADII.pillMd,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginRight: 8,
-    marginBottom: 6,
-  },
-  pillText: {
-    fontSize: FONT.small,
-    fontWeight: '600',
-    marginLeft: 6,
   },
 });

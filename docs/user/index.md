@@ -40,6 +40,7 @@ When you open Kept from a note that belongs to a project or area, it opens that 
 ## Daily use
 
 - [Daily](daily.md)
+- [Day page (experimental)](day-page.md): a handwritten page per day, with your meetings in their hours
 - [Engage](engage.md): your next action, over the note you work in
 - [Week and Month](week-and-month.md)
 - [Contexts](contexts.md): Work, Home, Café - what fits where you are

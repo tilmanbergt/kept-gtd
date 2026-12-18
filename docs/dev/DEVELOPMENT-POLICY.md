@@ -87,7 +87,10 @@ The full rules are in `docs/dev/design-overview.md` §3. They are binding; the m
   on the same file system as the target. Kept's own data that
   must survive a restart (the pictures and strokes of open marks) lives in the private data folder
   (`getPrivateDataDir`, `deletePrivateDataTree`); both deletes are refused natively outside their
-  folder. No other native delete.
+  folder. Remove Kept's data deletes with `deleteKeptTree` / `deleteKeptFile` (Kept's own folders,
+  its data files by name). Day templates go with `deleteDayTemplate`, which refuses everything but
+  `MyStyle/kept-gtd/day-page-*.png`, after a confirmation naming the count and the folder (Remove
+  unused…, Remove Kept's data); the Days notes are never deleted or listed. No other native delete.
 - **Permissions**: every file or network call checks its permission right before use
   (`supernote/pluginPermissions.ts`); a grant is remembered for the session and forgotten when a
   file call fails. A new permission needs a line in PRIVACY.md and in

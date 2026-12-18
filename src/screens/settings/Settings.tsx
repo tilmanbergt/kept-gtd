@@ -18,6 +18,7 @@
 import React, {useState} from 'react';
 import {ActivityIndicator, View} from 'react-native';
 import {featuresOf, Modules, modulesOf} from '../../domain/features';
+import {syncDayPageCapture} from '../../storage/dayPage/capture';
 import {FileFix, fileNameFixConfirmText, fileNameFixDoneText} from '../../domain/fileNameFix';
 import {GtdParaSettings} from '../../domain/settings';
 import {rebuildCache} from '../../storage/dataCache';
@@ -198,6 +199,7 @@ export default function Settings({initialTab, onSwitchProfile, startSetup = fals
     const nextValues = {...values, modules: nextModules};
     setValues(v => ({...v, modules: nextModules}));
     setFeatures(featuresOf(nextValues));
+    if (key === 'dayPage') syncDayPageCapture(nextModules.dayPage);
     log('Settings: module switched', key, nextModules[key]);
     try {
       await patchSettings({modules: nextModules});
@@ -312,6 +314,8 @@ export default function Settings({initialTab, onSwitchProfile, startSetup = fals
           {activeTab === 'features' && (
             <FeaturesTab
               closeOut={modulesOf(values).closeOut}
+              dayPageOn={modulesOf(values).dayPage}
+              onToggleDayPage={() => toggleModule('dayPage')}
               experimentalGoogleCalendar={values.experimentalGoogleCalendar}
               experimentalGmail={values.experimentalGmail}
               notebookContentsEnabled={values.notebookContentsEnabled}

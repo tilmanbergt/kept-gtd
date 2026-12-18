@@ -3,7 +3,8 @@
  * two columns.
  *
  * - Left: the day panel (ui/DayMeetingsPanel.tsx: Today | Tomorrow | Google),
- *   the whole column.
+ *   the whole column; with the Day page module on, Today and Tomorrow carry the
+ *   Page pill (ui/dayPage/DayPagePill.tsx, technical-design-day-page.md §7.1).
  * - Right: the Quick Add zone (screens/daily/SelectionZone.tsx): one Quick
  *   Add, always to the Inbox (docs/dev/history/technical-design-filing-unification.md
  *   §6), above the Next todos grouped by owner (screens/daily/DailyTodosColumn.tsx).
@@ -48,6 +49,7 @@ import GoogleCalendarPanel from '../ui/GoogleCalendarPanel';
 import {useFeatures} from '../ui/featureStore';
 import MeetingRow, {MeetingRowLayout} from '../ui/MeetingRow';
 import DayMeetingsPanel from '../ui/DayMeetingsPanel';
+import DayPagePill from '../ui/dayPage/DayPagePill';
 import {MiniTabDef} from '../ui/MiniTabs';
 import TaskRow, {taskRowLines} from '../ui/TaskRow';
 import {common} from '../ui/commonStyles';
@@ -369,6 +371,11 @@ export default function DailyView({onOpenItem, onOpenCalendarSettings}: Props): 
                   renderRow={renderMeetingEntry}
                   emptyHint={`Nothing ${calendarTab === 'tomorrow' ? 'tomorrow' : 'today'}.`}
                   compact
+                  dayAction={
+                    features.dayPage ? (
+                      <DayPagePill date={calendarTab === 'tomorrow' ? tomorrowDate : todayDate} settings={settings} textColor={textColor} borderColor={borderColor} />
+                    ) : undefined
+                  }
                   googlePanel={
                     features.googleCalendar ? (
                       <GoogleCalendarPanel

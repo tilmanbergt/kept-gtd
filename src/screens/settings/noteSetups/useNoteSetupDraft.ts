@@ -1,11 +1,11 @@
 /**
  * Settings → Note setups' editing state (docs/dev/history/technical-design-note-setups.md
  * §6.4): which view shows (the list, a setup page, its tag picker, a page
- * layout), the setup or the Default being edited as a draft (discarded on
+ * layout, the Day page), the setup or the Default being edited as a draft (discarded on
  * Cancel), and every action on it. Saving and deleting persist at once,
  * independent of the other tabs' Save button. Held by the Settings shell
  * so an unsaved setup survives switching sub-tabs. The page layout's own
- * actions live in useLayoutDraft.
+ * actions live in useLayoutDraft, the Day page's in useDayPageDraft.
  */
 import {Dispatch, SetStateAction, useRef, useState} from 'react';
 import {
@@ -33,9 +33,10 @@ import {useErrorStatus} from '../../../ui/status/StatusProvider';
 import {useStatusConfirm} from '../../../ui/useStatusConfirm';
 import {errorMessage} from '../../../utils/errorMessage';
 import {log, logError} from '../../../utils/log';
+import {useDayPageDraft} from '../dayPage/useDayPageDraft';
 import {useLayoutDraft} from './useLayoutDraft';
 
-export type SetupView = 'list' | 'setup' | 'tags' | 'layout';
+export type SetupView = 'list' | 'setup' | 'tags' | 'layout' | 'dayPage';
 export type LayoutPanel = 'pieces' | 'add' | 'background';
 
 /** What is being edited: a setup (`index` null while it is new) or the Default. */
@@ -70,6 +71,7 @@ export function useNoteSetupDraft(values: GtdParaSettings, setValues: Dispatch<S
   const [error, setError] = useState<string | null>(null);
   useErrorStatus('Settings.noteSetups', error, () => setError(null));
   const confirmUseDefault = useStatusConfirm('Settings.useDefaultPage');
+  const dayPage = useDayPageDraft(values, setValues, () => setView('list'));
 
   // ---- The page being edited ----
 
@@ -105,6 +107,12 @@ export function useNoteSetupDraft(values: GtdParaSettings, setValues: Dispatch<S
   const handleNewSetup = () => openSetupPage({kind: 'setup', index: null, setup: createNoteSetup(String(values.nextNoteSetupId), 'thread')});
   const handleEditSetup = (index: number) => openSetupPage({kind: 'setup', index, setup: copyOf(values.noteSetups[index])});
   const handleEditDefault = () => openSetupPage({kind: 'default', defaults: copyOf(values.noteSetupDefaults)});
+
+  /** "Day page ›": the day page's layouts and settings, as their own draft. */
+  const handleOpenDayPage = () => {
+    dayPage.open();
+    setView('dayPage');
+  };
 
   /** Persists the setups list (and the next id) at once, re-reading what is stored (patchSettings), so drafts on other tabs are never written. */
   const persistSetups = async (noteSetups: NoteSetup[], nextNoteSetupId: number) => {
@@ -298,6 +306,8 @@ export function useNoteSetupDraft(values: GtdParaSettings, setValues: Dispatch<S
     setNewTagText,
     notebookNameRef,
     layout,
+    dayPage,
+    handleOpenDayPage,
     updateSetup,
     handleNewSetup,
     handleEditSetup,

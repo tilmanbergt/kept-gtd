@@ -6,15 +6,15 @@
  *
  * Rules from the spike (the lasso spike, docs/dev/history/technical-design-lasso-0.8.md):
  * - inserted with insertPageElements (insertGeometry can't carry userData),
- *   one retry on error 105, then saveCurrentNote (unsaved icons were lost
- *   when the note closed);
+ *   one retry on error 105, then a save (unsaved icons were lost when the
+ *   note closed) - supernote/pageEdits.ts;
  * - changed or removed ONLY when its element number is unique on the page -
  *   in a PDF's mark layer numbers repeat, and deleting by number once hit a
  *   stroke;
  * - in the note open in the host: page-level calls + save; any other file:
  *   file-level calls.
  */
-import {PluginCommAPI, PluginFileAPI, PluginNoteAPI} from 'sn-plugin-lib';
+import {PluginCommAPI, PluginFileAPI} from 'sn-plugin-lib';
 import {
   bookmarkPolygon,
   checkPolygon,
@@ -33,8 +33,8 @@ import {
   recycleElements,
   SdkElement,
   SdkResponse,
-  sleep,
 } from './sdkElements';
+import {modifyElements, retryOnBusy, saveNote} from './pageEdits';
 import {errorMessage} from '../utils/errorMessage';
 
 const ICON_PEN = {penColor: 0x00, penType: 10, penWidth: 200};
@@ -64,33 +64,12 @@ async function insertOnce(page: number, box: PxRect, id: string): Promise<string
   }
 }
 
-async function saveCurrentNote(): Promise<boolean> {
-  try {
-    const r = (await PluginNoteAPI.saveCurrentNote()) as SdkResponse<boolean>;
-    return !!r?.success && r.result !== false;
-  } catch (e) {
-    logWarn('markIcons: saveCurrentNote threw', errorMessage(e));
-    return false;
-  }
-}
-
 /** Puts the bookmark into the open note's `page`. Never throws. */
 export async function insertBookmark(page: number, lassoRect: PxRect, id: string): Promise<IconInsertResult> {
   const box = iconBox(lassoRect);
-  let retried = false;
-  let error: string | null = null;
-  try {
-    error = await insertOnce(page, box, id);
-    if (error && error.includes('105')) {
-      retried = true;
-      await sleep(500);
-      error = await insertOnce(page, box, id);
-    }
-  } catch (e) {
-    error = errorMessage(e);
-  }
+  const {error, retried} = await retryOnBusy(() => insertOnce(page, box, id));
   const placed = error === null;
-  const saved = placed ? await saveCurrentNote() : false;
+  const saved = placed ? await saveNote() : false;
   if (placed) {log('markIcons: bookmark placed', id, `page=${page}`, `retried=${retried}`, `saved=${saved}`);}
   else {logWarn('markIcons: bookmark not placed', id, error);}
   return {placed, box, retried, saved, error};
@@ -206,11 +185,12 @@ export async function changeMarkIcon(ref: IconRef, change: IconChange, currentPa
     }
     const inOpenNote = currentPath !== null && currentPath === ref.path;
     const num = found.element.numInPage;
-    let res: SdkResponse<unknown>;
+    let failure: string | null;
     if (change === 'remove') {
-      res = inOpenNote
+      const res = inOpenNote
         ? ((await PluginCommAPI.deletePageElements([num], found.page, null)) as SdkResponse<unknown>)
         : ((await PluginFileAPI.deleteElements(ref.path, found.page, [num])) as SdkResponse<unknown>);
+      failure = res?.success && res.result !== false ? null : errText(res, 'failed');
     } else {
       const box = boundsOf(found.element.geometry?.points ?? []);
       if (!box) {return {ok: false, retry: false, detail: 'icon has no shape'};}
@@ -219,16 +199,13 @@ export async function changeMarkIcon(ref: IconRef, change: IconChange, currentPa
         userData: markDoneUserData(ref.id),
         geometry: {...ICON_PEN, ...(found.element.geometry ?? {}), type: 'GEO_polygon', points: checkPolygon(box)},
       };
-      res = inOpenNote
-        ? ((await PluginCommAPI.modifyPageElements([modified], found.page, null)) as SdkResponse<unknown>)
-        : ((await PluginFileAPI.modifyElements(ref.path, found.page, [modified])) as SdkResponse<unknown>);
+      failure = (await modifyElements(ref.path, found.page, [modified], inOpenNote)).error;
     }
-    if (!res?.success || res.result === false) {
-      const detail = errText(res, 'failed');
-      logWarn('markIcons: change failed', ref.id, change, inOpenNote ? 'open note' : 'file', detail);
-      return {ok: false, retry: true, detail};
+    if (failure) {
+      logWarn('markIcons: change failed', ref.id, change, inOpenNote ? 'open note' : 'file', failure);
+      return {ok: false, retry: true, detail: failure};
     }
-    if (inOpenNote) {await saveCurrentNote();}
+    if (inOpenNote) {await saveNote();}
     log('markIcons: changed', ref.id, change, inOpenNote ? 'open note' : 'file', `page=${found.page}`);
     return {ok: true, retry: false, detail: change};
   } catch (e) {

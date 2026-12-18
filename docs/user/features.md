@@ -15,6 +15,7 @@ These depend on outside services or on reading your notebooks, and may be slow o
 - [Google Calendar](features.md#google-calendar): your Google Calendar in Daily, Week, Month, Projects/Areas and Review
 - [Gmail](features.md#gmail): the Gmail inbox step in the Weekly Review
 - [Notebook contents](projects-and-areas.md#contents-experimental): the headings list on a project's or area's [Notebook tab](projects-and-areas.md#the-notebook-tab)
+- [Day page](day-page.md): a page per day in a yearly note, opened and started from [Daily](daily.md)'s Page pill
 
 ## Google Calendar and Gmail (experimental)
 

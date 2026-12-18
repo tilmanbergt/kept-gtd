@@ -2,10 +2,12 @@
  * Settings → Note setups (docs/dev/history/technical-design-note-setups.md §6):
  * three levels, each with one job - the list (which setups exist), the
  * setup page (what a setup does, with its tag picker) and the page layout
- * (how one page looks).
+ * (how one page looks); beside them the Day page's layouts and settings
+ * (docs/dev/history/technical-design-day-page-layouts.md §3.5).
  */
 import React from 'react';
 import {GtdParaSettings} from '../../../domain/settings';
+import DayPageSettingsPage from '../dayPage/DayPageSettingsPage';
 import NoteSetupEditor from './NoteSetupEditor';
 import NoteSetupsList from './NoteSetupsList';
 import PageLayoutEditor from './PageLayoutEditor';
@@ -31,5 +33,7 @@ export default function NoteSetupsTab(props: {
       return <SetupTagPicker draft={draft} values={values} {...colors} />;
     case 'layout':
       return <PageLayoutEditor draft={draft} myStyle={myStyle} {...colors} />;
+    case 'dayPage':
+      return <DayPageSettingsPage draft={draft.dayPage} values={values} {...colors} />;
   }
 }

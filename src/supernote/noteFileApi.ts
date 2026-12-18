@@ -333,6 +333,27 @@ export async function getNoteTotalPageNum(path: string): Promise<number> {
 }
 
 /**
+ * The name of the template a page of `path` was made with (`PluginFileAPI.getNotePageTemplate`,
+ * result `{name, md5}`); null when the host gives none. The day page reads its layout from it
+ * (docs/dev/history/technical-design-day-page-layouts.md §3.3).
+ */
+export async function getNotePageTemplate(path: string, page: number): Promise<string | null> {
+  const response = await callHost<{name?: string | null} | null>({
+    name: 'getNotePageTemplate',
+    permission: 'read',
+    path,
+    startArgs: [path, `page=${page}`],
+    call: () => PluginFileAPI.getNotePageTemplate(path, page) as Promise<SdkResponse<{name?: string | null} | null>>,
+    ok: r => r.success,
+    failMessage: 'Could not read this page\'s template.',
+    failArgs: [path, `page=${page}`],
+    doneArgs: () => [path, `page=${page}`],
+  });
+  const name = response.result?.name;
+  return typeof name === 'string' && name.length > 0 ? name : null;
+}
+
+/**
  * Allocates a fresh, natively-cached Element of `type` (one of the
  * ELEMENT_TYPE_* constants above) via PluginCommAPI.createElement - the SDK
  * requires every element passed to insertElements to have come from this

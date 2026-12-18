@@ -45,12 +45,12 @@ scenario('The Gmail account sits on Features while Gmail is on, and stays stored
   });
   then('there is no Gmail block', () => {
     expectNotShows('Gmail address');
-    expectShows('Switch on Google Calendar or Gmail to set up its link or account here.');
+    expectShows('Switch on Google Calendar, Gmail or Day page to set it up here.');
   });
   when('I switch Gmail on', () => tap('Gmail: OFF (tap to turn on)'));
   then('its block shows the stored address', () => {
     expectShows('Gmail address');
-    expect(texts()).not.toContain('Switch on Google Calendar or Gmail to set up its link or account here.');
+    expect(texts()).not.toContain('Switch on Google Calendar, Gmail or Day page to set it up here.');
   });
   and('the address is still stored', async () => {
     expect((await storedSettings()).gmailEmail).toBe('jordan@example.com');

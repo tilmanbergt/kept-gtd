@@ -57,8 +57,8 @@
  * the element itself via `supernote/noteElements.ts`'s `buildTextboxElement`.
  */
 import {isFocusBlock} from '../domain/focusBlock';
-import {linkTypeForExtension, notePieceUserData} from '../domain/meetingNoteBlock';
-import {itemDateKeyword, staleManagedNums} from '../domain/noteFindability';
+import {isNoteTemplateManagedElement, linkTypeForExtension, notePieceUserData} from '../domain/meetingNoteBlock';
+import {itemDateKeyword} from '../domain/noteFindability';
 import {isMeetingAutoUpdateFrozen, todayIso} from '../domain/meetingTime';
 import {meetingDisplayTitle} from '../domain/meetingTracking';
 import {tagsAsWords} from '../domain/markdown';
@@ -76,7 +76,8 @@ import {NoteCreateConfirm, NoteCreationPlan} from '../domain/noteCreationPlan';
 import {joinNotePath, meetingPageKeyword, parseSharedNoteAnchor, todoPageKeyword} from '../domain/sharedNotePages';
 import {DEFAULT_SETTINGS, GtdParaSettings, NoteHeadingStyle, ResolvedParaPaths, resolvePaths} from '../domain/settings';
 import {Meeting, Task} from '../domain/types';
-import {createElement, deleteElements, Element, ELEMENT_TYPE_LINK, getElements, insertElements} from '../supernote/noteFileApi';
+import {createElement, Element, ELEMENT_TYPE_LINK, insertElements} from '../supernote/noteFileApi';
+import {deleteManaged} from '../supernote/pageEdits';
 import {fileExists, openPath} from '../supernote/fileSystem';
 import {buildTextboxElement} from '../supernote/noteElements';
 import {log} from '../utils/log';
@@ -196,12 +197,8 @@ async function buildLinkElement(params: {
  * would pile up as duplicates instead of being replaced).
  */
 async function deleteStaleManagedElements(notePath: string, page: number): Promise<void> {
-  const existing = await getElements(page, notePath);
-  const staleNums = staleManagedNums(existing);
-  log('note refresh: page', page, 'has', existing.length, 'elements - ours (replaced):', staleNums.length, 'foreign (kept):', existing.length - staleNums.length);
-  if (staleNums.length > 0) {
-    await deleteElements(notePath, page, staleNums);
-  }
+  const {total, deleted} = await deleteManaged(notePath, page, isNoteTemplateManagedElement);
+  log('note refresh: page', page, 'has', total, 'elements - ours (replaced):', deleted, 'foreign (kept):', total - deleted);
 }
 
 /**

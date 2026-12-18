@@ -11,6 +11,7 @@ import {ReviewStepsMap} from './reviewSteps';
 import {DEFAULT_MODULES, Modules} from './features';
 import type {ContextDef, MinMinutes} from './contexts';
 import type {UpdateCheckMode} from './updateCheck';
+import {DayPageSettings, DEFAULT_DAY_PAGE} from './dayPage/dayPageSettings';
 
 export interface GtdParaSettings {
   baseRoot: string;
@@ -152,6 +153,12 @@ export interface GtdParaSettings {
    */
   modules: Modules;
   /**
+   * The day page's settings (docs/dev/history/technical-design-day-page.md §8): folder, replace
+   * mode, printed todos, colour feedback. Per profile. Read through
+   * domain/dayPage/dayPageSettings.ts's dayPageOf, which fills a missing key from its default.
+   */
+  dayPage: DayPageSettings;
+  /**
    * Contexts (docs/dev/history/technical-design-time-and-place.md §3.3,
    * domain/contexts.ts): Work, Home, Café - what Daily, Week, Month, Projects,
    * Areas and Review show. Per profile; edited in Settings → Contexts.
@@ -229,6 +236,7 @@ export const DEFAULT_SETTINGS: GtdParaSettings = {
   experimentalGoogleCalendar: false,
   experimentalGmail: false,
   modules: DEFAULT_MODULES,
+  dayPage: DEFAULT_DAY_PAGE,
   contexts: [],
   activeContextId: '',
   givenTimeMinMinutes: {week: 60, month: 120},

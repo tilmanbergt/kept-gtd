@@ -6,11 +6,12 @@
  * date and time and the recognition status. Paged, never scrolled.
  */
 import React from 'react';
-import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {groupMarks, OpenMark} from '../../domain/marks';
 import PagedSection from '../PagedSection';
 import {COLORS, FONT} from '../theme';
 import {MarkRecognition} from './useRecognitionQueue';
+import StrokePicture from './StrokePicture';
 import {formatStamp} from '../../domain/dateFormat';
 import {todayIso} from '../../domain/meetingTime';
 
@@ -111,7 +112,7 @@ export default function MarksColumn(props: Props): React.JSX.Element {
         style={[styles.row, {height: MARK_H, borderColor}, selected && styles.selected]}>
         {uri && !r?.missing ? (
           <View style={styles.pictureBox}>
-            <Image source={{uri}} style={styles.picture} resizeMode="contain" />
+            <StrokePicture markId={row.key} uri={uri} style={styles.picture} />
           </View>
         ) : (
           <Text style={[styles.text, !boxText && styles.italic, {color: fg}]} numberOfLines={3}>

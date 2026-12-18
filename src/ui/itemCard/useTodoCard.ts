@@ -8,7 +8,9 @@
  * the row. Returns what QuickAddWidget's `todoCard` prop takes.
  */
 import {todoCardModel, TodoCardModel} from '../../domain/itemCard';
-import {resolveSource} from '../../domain/provenance';
+import {formatDayMonthShort} from '../../domain/dateFormat';
+import {resolveSource, sourceName, splitSourceKey} from '../../domain/provenance';
+import {openDaySource} from '../../storage/dayPage/dayNote';
 import {findCachedItem, getCachedData} from '../../storage/dataCache';
 import {setFlowStateTag, withoutNow} from '../../domain/flowState';
 import {todayIso} from '../../domain/meetingTime';
@@ -76,15 +78,18 @@ export interface TodoCardData {
  * §3.7): the todo whose own note it is (by that todo's title), else the note's name. `file` is the
  * note, base-relative, which a tap opens.
  */
-function resolveTodoSource(key: string): {label: string; file: string; known: boolean} {
+function resolveTodoSource(key: string): {label: string; file: string; known: boolean; day: string | null} {
   const cache = getCachedData();
   const base = cache?.paths.base ?? '';
+  // A day page (technical-design-day-page.md §3.4): "from 15.12. page", a tap opens that page.
+  const {note, day} = splitSourceKey(key);
+  if (day) return {label: `from ${sourceName(key)}`, file: `${base}/${note}.note`, known: true, day};
   const candidates = (cache?.items ?? []).flatMap(item => item.tasks.map(t => ({itemPath: item.path, notePath: t.notePath, entry: t})));
   const found = resolveSource(key, candidates, base);
   const file = `${key}.note`;
-  if (found.kind === 'todo') return {label: displayTaskText(found.entry, 'flat'), file, known: true};
+  if (found.kind === 'todo') return {label: displayTaskText(found.entry, 'flat'), file, known: true, day: null};
   // A plain note isn't in the cache: a tap opens it, and a moved or renamed one says so in the status line.
-  return {label: found.name, file, known: true};
+  return {label: found.name, file, known: true, day: null};
 }
 
 export function useTodoCard(options: TodoCardOptions): TodoCardData | null {
@@ -130,6 +135,13 @@ export function useTodoCard(options: TodoCardOptions): TodoCardData | null {
     });
   };
 
+  const openDayOrigin = (notePath: string, day: string) => {
+    action.run(async () => {
+      const found = await openDaySource(notePath, day);
+      if (!found) throw new Error(`The page for ${formatDayMonthShort(day)} is not in the note any more; it opened at its first page.`);
+    });
+  };
+
   const linkedFile = task.linkedFile;
   const threadTag = model.origin?.threadTag ?? null;
   return {
@@ -156,8 +168,10 @@ export function useTodoCard(options: TodoCardOptions): TodoCardData | null {
     onDelete,
     onOpenOrigin: threadTag
       ? () => openOverview({tag: threadTag, ownerPath: selection.inbox ? null : selection.itemPath})
-      : source && source.known && options.onOpenFile
-        ? () => options.onOpenFile?.(source.file)
-        : undefined,
+      : source?.day && options.onOpenFile
+        ? () => openDayOrigin(source.file, source.day ?? '')
+        : source && source.known && options.onOpenFile
+          ? () => options.onOpenFile?.(source.file)
+          : undefined,
   };
 }

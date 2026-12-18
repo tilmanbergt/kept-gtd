@@ -43,6 +43,22 @@ jest.mock('sn-plugin-lib', () => {
     PluginFileAPI: part('PluginFileAPI'),
     PluginNoteAPI: part('PluginNoteAPI'),
     PluginDocAPI: part('PluginDocAPI'),
+    ElementPointDataType: {STROKE_SAMPLE_POINT: 0, STROKE_PRESSURE_POINT: 1},
+    // Point reads by uuid (supernote/penUpStrokeRead.ts) answer from the fake pen.
+    ElementDataAccessor: class {
+      private readonly acc: {size: () => Promise<number>; getRange: (s: number, c: number) => Promise<unknown[]>};
+      constructor(uuid: string, type: number) {
+        const {device: dev} = require('./device');
+        const {fakeAccessor} = require('./fakePen');
+        this.acc = fakeAccessor(dev().sdk.pen.data, uuid, type === 1 ? 'pressures' : 'points');
+      }
+      size() {
+        return this.acc.size();
+      }
+      getRange(start: number, count: number) {
+        return this.acc.getRange(start, count);
+      }
+    },
   };
 });
 
